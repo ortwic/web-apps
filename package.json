@@ -5,11 +5,12 @@
   "private": true,
   "scripts": {
     "dev": "turbo run dev --parallel",
-    "dev:cms": "turbo run dev --parallel -F ./packages/svelte-tabulator -F ./apps/fl-cms",
+    "dev:cms": "pnpm --filter fl-cms dev",
     "dev:song": "turbo run dev --parallel -F ./packages/svelte-tabulator -F ./apps/song-repo",
     "dev:srjobs": "turbo run dev -F ./apps/song-repo-jobs -- --inspect",
     "build": "turbo run build",
     "lint": "turbo run lint"
+    
   },
   "keywords": [],
   "author": "OCSoft42",

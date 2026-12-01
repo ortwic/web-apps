@@ -253,4 +253,7 @@ img.preview {
     padding: .2rem .6rem;
     border-radius: 1rem;
     font-size: smaller;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    overflow: hidden;
 }
