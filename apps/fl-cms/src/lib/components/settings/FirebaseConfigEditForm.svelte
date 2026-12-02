@@ -1,15 +1,17 @@
 <script lang="ts">
     import json from 'json5';
     import { onMount } from 'svelte';
-    import { derived } from 'svelte/store';
+    import { map } from 'rxjs';
     import { querystring } from 'svelte-spa-router';
-    import { removeFirebaseConfig, saveFirebaseConfig, settingsStore } from '../../stores/settings.store';
+    import { settingsStore } from '../../stores/settings.store';
     import type { AppConfig } from '../../stores/settings.type';
     import { showError, showInfo } from '../../stores/notification.store';
 
     export let disabled = false;
 
-    const currentFirebaseConfig = derived(settingsStore, (settings) => settings.firebaseConfigs[settings.selectedProjectId]);
+    const currentFirebaseConfig$ = settingsStore.settings$.pipe(
+        map((settings) => settings.firebaseConfigs[settings.selectedProjectId]),
+    );
     
     const placeholder = `const firebaseConfig = {
   "apiKey": "AIzaSy...DGo4k",
@@ -68,19 +70,19 @@
 
     function save() {
         if (config?.projectId && valid) {
-            saveFirebaseConfig(config);
+            settingsStore.saveFirebaseConfig(config);
             showInfo(`Firebase config added for ${config.projectId}`);
         }
     }
 
     function remove() {
         if (config?.projectId) {
-            removeFirebaseConfig(config);
+            settingsStore.removeFirebaseConfig(config);
             textInput = '';
         }
     }
 
-    $: setCurrentConfig($currentFirebaseConfig);
+    $: setCurrentConfig($currentFirebaseConfig$);
     $: valid = validateJson(textInput);
 </script>
 

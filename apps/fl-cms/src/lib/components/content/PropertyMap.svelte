@@ -10,7 +10,7 @@
         isBlockSetProperty,
         mergeObject,
     } from '../../utils/content.helper';
-    import { currentClientUser } from '../../stores/app.store';
+    import { currentClientUser$ } from '../../stores/app.store';
     import { timestampToIsoDate } from '../../stores/db/firestore.helper';
     import Expand from '../ui/Expand.svelte';
     import MarkdownEditor from '../ui/MarkdownEditor.svelte';
@@ -27,7 +27,7 @@
 
     const dispatch = createEventDispatcher<{ update: UpdateArgs }>();
 
-    $: disabled = !$currentClientUser;
+    $: disabled = !$currentClientUser$;
 
     function isoToLocal(field: string) {
         try {

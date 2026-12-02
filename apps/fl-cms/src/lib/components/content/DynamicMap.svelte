@@ -4,7 +4,7 @@
     import yaml from 'js-yaml';
     import { createTable, Tabulator, type CellComponent, type ColumnDefinition, type TableView } from "@web-apps/svelte-tabulator";
     import type { CMSType } from '../../packages/firecms_core/types/properties.simple';
-    import { currentClientUser } from "../../stores/app.store";
+    import { currentClientUser$ } from "../../stores/app.store";
     import { arrayToNestedRecord, arrayToRecord, objectToIterableArray } from "../../utils/content.helper";
     import Expand from "../ui/Expand.svelte";
     import { showError } from '../../stores/notification.store';
@@ -13,7 +13,7 @@
     export let columns: boolean | string[];
     export let title: string;
 
-    $: disabled = !$currentClientUser;
+    $: disabled = !$currentClientUser$;
     
     let addElementButton: HTMLButtonElement;
     const dispatch = createEventDispatcher<{ update: Record<string, CMSType> }>();

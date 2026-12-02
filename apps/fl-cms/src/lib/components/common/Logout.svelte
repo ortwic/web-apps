@@ -1,11 +1,11 @@
 <script lang="ts">
     import type { User } from "firebase/auth";
-    import { appStore } from "../../stores/app.store";
+    import { appAdapter$ } from "../../stores/app.store";
 
     export let user: User | null;
 
     function logout() {
-        $appStore.signOut();
+        $appAdapter$.signOut();
     }
 </script>
 

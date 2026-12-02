@@ -8,7 +8,7 @@
     import type { CellComponent, ColumnComponent, Options, TableView } from '@web-apps/svelte-tabulator';
     import { createDefault } from '../../utils/content.helper';
     import type { Entity, Collection } from '../../models/schema.type';
-    import { currentClientUser } from '../../stores/app.store';
+    import { currentClientUser$ } from '../../stores/app.store';
     import { DocumentStore } from '../../stores/db/document.service';
     import { timestampToIsoDate } from '../../stores/db/firestore.helper';
     import { createDocumentSource } from '../../stores/data-source.store';
@@ -40,7 +40,7 @@
     let initialized = false;
     let headerEl: HTMLElement;
 
-    $: disabled = !$currentClientUser;
+    $: disabled = !$currentClientUser$;
 
     const INFINITE_SCROLL_THRESHOLD_PX = 400;
     const idField = 'id';
@@ -257,9 +257,9 @@
 </PopupMenu>
 
 <style lang="scss">
-  .menu-item {
-    padding: .2rem .6rem;
-  }
+    .menu-item {
+        padding: .2rem .6rem;
+    }
 
   #table {
     overflow: auto;

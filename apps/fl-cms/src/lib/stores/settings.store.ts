@@ -1,5 +1,5 @@
 import json from 'json5';
-import { writable } from 'svelte/store';
+import { BehaviorSubject } from 'rxjs';
 import { EMULATOR_HOSTNAME, getProjectKey } from '../utils/app.helper';
 import type { AppConfig, AppSettings } from './settings.type';
 
@@ -18,45 +18,62 @@ export const DefaultAppSettings: AppSettings = {
         }
     }
 };
-export const settingsStore = writable<AppSettings>(DefaultAppSettings);
+export function createSettingsStore() {
+    const settings = new BehaviorSubject<AppSettings>(DefaultAppSettings);
 
-export function saveSelectedProjectId(projectId: string): AppSettings {
-    const settings = loadSettings();
-    settings.selectedProjectId = projectId;
-    return saveSettings(settings);
+    function load(): AppSettings {
+        const value = localStorage.getItem(CONFIG_KEY);
+        return value && json.parse<AppSettings>(value) || DefaultAppSettings;
+    }
+
+    function save(next: AppSettings): AppSettings {
+        settings.next(next);
+        localStorage.setItem(CONFIG_KEY, JSON.stringify(next));
+        return next;
+    }
+
+    return {
+        settings$: settings.asObservable(),
+
+        load,
+
+        /** Publishes the persisted settings without writing them back. */
+        restore(): AppSettings {
+            const next = load();
+            settings.next(next);
+            return next;
+        },
+
+        anySettings(): boolean {
+            return localStorage.getItem(CONFIG_KEY) !== null;
+        },
+
+        saveSelectedProjectId(projectId: string): AppSettings {
+            const next = load();
+            next.selectedProjectId = projectId;
+            return save(next);
+        },
+
+        saveFirebaseConfig(config: AppConfig): AppSettings {
+            const next = load();
+
+            const key = getProjectKey(config);
+            next.firebaseConfigs[key] = config;
+            next.selectedProjectId = key;
+
+            return save(next);
+        },
+
+        removeFirebaseConfig(config: AppConfig): AppSettings {
+            const next = load();
+
+            const key = getProjectKey(config);
+            delete next.firebaseConfigs[key];
+            next.selectedProjectId = Object.keys(next.firebaseConfigs).at(0) ?? '';
+
+            return save(next);
+        },
+    };
 }
 
-export function saveFirebaseConfig(config: AppConfig): AppSettings {
-    const settings = loadSettings();
-
-    const key = getProjectKey(config);
-    settings.firebaseConfigs[key] = config;
-    settings.selectedProjectId = key;
-    
-    return saveSettings(settings);
-}
-
-export function removeFirebaseConfig(config: AppConfig): AppSettings {
-    const settings = loadSettings();
-    
-    const key = getProjectKey(config);
-    delete settings.firebaseConfigs[key];
-    settings.selectedProjectId = Object.keys(settings.firebaseConfigs).at(0) ?? '';
-
-    return saveSettings(settings);
-}
-
-export function loadSettings(): AppSettings {
-    const value = localStorage.getItem(CONFIG_KEY);
-    return value && json.parse<AppSettings>(value) || DefaultAppSettings;
-}
-
-export function anySettings(): boolean {
-    return localStorage.getItem(CONFIG_KEY) !== null;
-}
-
-function saveSettings(settings: AppSettings): AppSettings {
-    settingsStore.set(settings);
-    localStorage.setItem(CONFIG_KEY, JSON.stringify(settings));
-    return settings;
-}
+export const settingsStore = createSettingsStore();

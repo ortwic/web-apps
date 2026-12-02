@@ -5,7 +5,7 @@
     import { APP_TITLE } from '../app.info';
     import type { Collection } from '../lib/models/schema.type';
     import { showError, showWarn } from '../lib/stores/notification.store';
-    import { currentClientUser } from '../lib/stores/app.store';
+    import { currentClientUser$ } from '../lib/stores/app.store';
     import { createSchemaStore } from '../lib/stores/db/firestore.helper';
     import Modal from '../lib/components/ui/Modal.svelte';
     import SelectCollection from '../lib/components/schema/SelectCollection.svelte';
@@ -13,7 +13,7 @@
     const schemaStore = createSchemaStore();
     const schemas = $schemaStore;
 
-    $: disabled = !$currentClientUser;
+    $: disabled = !$currentClientUser$;
 
     let showSelectCollection = false;
     let currentSubScheme = writable<Collection>();
@@ -21,7 +21,7 @@
     let pathInput: HTMLInputElement;
 
     onMount(() => {
-        if (!$currentClientUser) {
+        if (!$currentClientUser$) {
             showWarn('You are not logged in: Read only mode.');
         }
     })

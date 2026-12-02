@@ -5,12 +5,12 @@
     import { Observable, switchMap } from 'rxjs';
     import Toolbar from '../ui/Toolbar.svelte';
     import PopupMenu from '../ui/PopupMenu.svelte';
-    import { currentClientUser } from '../../stores/app.store';
+    import { currentClientUser$ } from '../../stores/app.store';
     import type { ContentService } from '../../stores/db/content.service';
     import Breadcrumb from '../ui/Breadcrumb.svelte';
     import Section from './Section.svelte';
 
-    $: disabled = !$currentClientUser;
+    $: disabled = !$currentClientUser$;
 
     export let contentService$: Observable<ContentService>;
     export let path: string;

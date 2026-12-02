@@ -2,7 +2,7 @@
     import { createEventDispatcher, tick } from "svelte";
     import { combineLatest, of, switchMap, tap } from "rxjs";
     import type { StorageFile, StorageItem } from "../../models/storage.type";
-    import { currentClientUser } from "../../stores/app.store";
+    import { currentClientUser$ } from "../../stores/app.store";
     import { currentStorage } from "../../stores/storage/storage.service";
     import { fromStore } from "../../utils/rx.store";
     import { confirmed } from "../../utils/input.helper";
@@ -14,7 +14,7 @@
     import MediaList from "./MediaList.svelte";
     import MediaGrid from "./MediaGrid.svelte";
 
-    $: disabled = !$currentClientUser;
+    $: disabled = !$currentClientUser$;
 
     export let path = of('');
 

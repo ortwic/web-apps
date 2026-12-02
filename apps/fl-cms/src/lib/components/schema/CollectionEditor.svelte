@@ -4,7 +4,7 @@
     import type { Properties } from '../../packages/firecms_core/types/properties.simple';
     import { templates } from '../../schema/predefined-collections';
     import type { Collection, Entity } from '../../models/schema.type';
-    import { currentClientUser } from '../../stores/app.store';
+    import { currentClientUser$ } from '../../stores/app.store';
     import { createSchemaStore, createDocumentStore } from '../../stores/db/firestore.helper';
     import { showError, showInfo } from '../../stores/notification.store';
     import Expand from '../ui/Expand.svelte';
@@ -23,7 +23,7 @@
     let templateMenu: PopupMenu;
     let validationMessages: string[] = [];
 
-    $: disabled = !$currentClientUser;
+    $: disabled = !$currentClientUser$;
 
     const schemaStore = createSchemaStore();
     const service = createDocumentStore(item.path);

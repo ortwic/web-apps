@@ -3,7 +3,7 @@
     import { onMount } from 'svelte';
     import Router, { push } from 'svelte-spa-router';
     import { APP_AUTHOR, APP_DESCRIPTION, APP_ISSUES, APP_KEYWORDS, APP_LICENSE, APP_TITLE, APP_URL, APP_VERSION } from './app.info';
-    import { loadSettings, settingsStore } from './lib/stores/settings.store';
+    import { settingsStore } from './lib/stores/settings.store';
     import Header from './lib/components/common/Header.svelte';
     import Snackbar from './lib/components/common/Snackbar.svelte';
     import Config from './routes/Config.svelte';
@@ -26,8 +26,7 @@
 
     // ensure settings are loaded on client side only
     onMount(() => {
-        const settings = loadSettings();
-        settingsStore.set(settings);
+        const settings = settingsStore.restore();
 
         if (!settings.selectedProjectId) {
             push('/settings');

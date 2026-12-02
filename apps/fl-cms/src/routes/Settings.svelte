@@ -6,15 +6,15 @@
     import Login from '../lib/components/common/Login.svelte';
     import Logout from '../lib/components/common/Logout.svelte';
     import Expand from '../lib/components/ui/Expand.svelte';
-    import { appStore, currentClientUser } from '../lib/stores/app.store';
-    import { anySettings } from '../lib/stores/settings.store';
+    import { appAdapter$, currentClientUser$ } from '../lib/stores/app.store';
+    import { settingsStore } from '../lib/stores/settings.store';
     import SelectProject from '../lib/components/settings/SelectProject.svelte';
     import FirebaseConfigEditForm from '../lib/components/settings/FirebaseConfigEditForm.svelte';
     import TermsOfUseDialog from '../lib/components/common/TermsOfUseDialog.svelte'; 
     
     const themeIcon = derived(colorScheme, s => s === 'light' ? 'bx-moon' : 'bx-sun');
     const targetUrl = derived(querystring, q => q?.split('=')[1] ?? '/');
-    let disabled = !anySettings();
+    let disabled = !settingsStore.anySettings();
 
     function toggleTheme() {
         document.documentElement.classList.remove($colorScheme);
@@ -29,15 +29,15 @@
 
 <section class="text-column">
     <p class="x-flex-full">
-        {#if $currentClientUser}
-        <Logout user={$currentClientUser} />
+        {#if $currentClientUser$}
+        <Logout user={$currentClientUser$} />
         {:else}
         <Login on:login={() => push($targetUrl)} />
         {/if}
-        <button on:click={() => push('/')} disabled={!$appStore.validConfig}>
+        <button on:click={() => push('/')} disabled={!$appAdapter$.validConfig}>
             <i class="bx bxs-grid"></i> Index
         </button>
-        <button on:click={() => push('/media')} disabled={!$appStore.validConfig}>
+        <button on:click={() => push('/media')} disabled={!$appAdapter$.validConfig}>
             <i class="bx bx-folder-open"></i> Media
         </button>
         <button class="" title="Switch Theme" on:click={() => toggleTheme()}>
@@ -52,7 +52,7 @@
             <div class="content">
                 <div class="grid">
                     <span>Current project</span>
-                    <SelectProject width="100%" disabled={!!$currentClientUser} />
+                    <SelectProject width="100%" disabled={!!$currentClientUser$} />
                 </div>
 
                 <FirebaseConfigEditForm {disabled} />
