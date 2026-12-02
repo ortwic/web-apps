@@ -2,11 +2,12 @@
     import { createEventDispatcher } from 'svelte';
     import { of } from "rxjs";
     import yaml from 'js-yaml';
-    import { Table, Tabulator, type CellComponent, type ColumnDefinition, type TableView } from "@web-apps/svelte-tabulator";
+    import { createTable, Tabulator, type CellComponent, type ColumnDefinition, type TableView } from "@web-apps/svelte-tabulator";
     import type { CMSType } from '../../packages/firecms_core/types/properties.simple';
     import { currentClientUser } from "../../stores/app.store";
     import { arrayToNestedRecord, arrayToRecord, objectToIterableArray } from "../../utils/content.helper";
     import Expand from "../ui/Expand.svelte";
+    import { showError } from '../../stores/notification.store';
 
     export let record: Record<string, string | Record<string, string>>;
     export let columns: boolean | string[];
@@ -109,8 +110,14 @@
         </button>
     </span>
     <div class="input">
-        <Table data={data$} columns={getColumns()} idField={KEY_NAME} persistenceID={title}
-            on:init={({ detail }) => init(detail)} />
+        <div use:createTable={{
+            idField: KEY_NAME,
+            columns: getColumns(),
+            data$,
+            persistenceID: title, 
+            onInit: init,
+            onError: (err) => showError(`${err}`)
+        }}></div>
     </div>
 </Expand>
 

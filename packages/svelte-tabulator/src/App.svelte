@@ -1,33 +1,69 @@
 <script lang="ts">
-  import { writable } from 'svelte/store';
-  import Table from './lib/Table.svelte'
+  import DemoToolbar from './demo/DemoToolbar.svelte';
+  import { createPeopleStore, type Person } from './demo/people';
+  import { createTable, type TableParams, type TableView } from './lib/table.action';
   import { column } from './lib/templates/column.helper';
-  
+
+  const AGE_RANGE = 10;
+
+  const people = createPeopleStore();
+
+  let status = 'Loading…';
+  let view: TableView | undefined;
+
+  function toAgeRange({ age }: Person): string {
+    const start = Math.floor(age / AGE_RANGE) * AGE_RANGE;
+    return `${start}–${start + AGE_RANGE - 1}`;
+  }
+
   const columns = [
     column('Name', 1, 'name', '20%', 'string'),
-    column('Age', 2, 'age', '5%', 'number'),
+    { ...column('Age', 2, 'age', '5%', 'number'), groupByFunc: toAgeRange },
     column('City', 3, 'city', '20%', 'string'),
     column('Country', 4, 'country', '20%', 'string'),
-    column('Favorite color', 5, 'favoriteColor', '20%', 'string'),  
-  ];
+    column('Favorite color', 5, 'favoriteColor', '20%', 'string'),
+  ].map((definition) => ({
+    ...definition,
+    // createTable adds the "Group by" entry only to columns having a header menu
+    headerMenu: [],
+  }));
 
-  const data = writable([
-    { name: 'John', age: 20, city: 'New York', country: 'USA', favoriteColor: 'red' },
-    { name: 'Jane', age: 25, city: 'Paris', country: 'France', favoriteColor: 'blue' },
-    { name: 'Bob', age: 30, city: 'London', country: 'UK', favoriteColor: 'green' },
-    { name: 'Alice', age: 35, city: 'Berlin', country: 'Germany', favoriteColor: 'yellow' },
-    { name: 'Tom', age: 40, city: 'Tokyo', country: 'Japan', favoriteColor: 'purple' },
-    { name: 'Sarah', age: 45, city: 'Moscow', country: 'Russia', favoriteColor: 'orange' },
-    { name: 'Mike', age: 50, city: 'Sydney', country: 'Australia', favoriteColor: 'pink' },
-    { name: 'Emily', age: 55, city: 'Paris', country: 'France', favoriteColor: 'brown' },
-    { name: 'Olivia', age: 60, city: 'London', country: 'UK', favoriteColor: 'black' },
-    { name: 'David', age: 65, city: 'Berlin', country: 'Germany', favoriteColor: 'white' },
-    { name: 'Emma', age: 70, city: 'Tokyo', country: 'Japan', favoriteColor: 'gray' },
-    { name: 'Michael', age: 75, city: 'Moscow', country: 'Russia', favoriteColor: 'purple' },
-    { name: 'Lily', age: 80, city: 'Sydney', country: 'Australia', favoriteColor: 'orange' },
-    { name: 'William', age: 85, city: 'Paris', country: 'France', favoriteColor: 'pink' },
-    { name: 'Sophia', age: 90, city: 'London', country: 'UK', favoriteColor: 'brown' },
-  ]);
+  function showView(builtView: TableView): void {
+    view = builtView;
+    status = `Ready (${builtView.useResponsiveLayout ? 'portrait' : 'landscape'} layout)`;
+    setTimeout(() => status = '', 2000);
+  }
+
+  const tableParams: TableParams<Person> = {
+    idField: 'name',
+    // Tabulator's own row id, required for updateData()
+    index: 'name',
+    columns,
+    data$: people.data$,
+    placeholder: 'Empty table',
+    persistenceID: 'demo-table',
+    groupByLabel: 'Group by',
+    groupStartOpen: true,
+    groupFormatter: (value, count) => `${value} (${count})`,
+    addAction: {
+      label: 'Add guest',
+      action: async () => people.add(),
+    },
+    exportAction: {
+      fileName: 'Demo data',
+    },
+    onInit: showView,
+    onDestroy: () => (view = undefined),
+    onError: (error) => (status = `Error: ${error}`),
+  };
 </script>
 
-<Table {columns} {data} idField="name" />
+<main>
+  {#if view}
+    <DemoToolbar {view} {people} {status} />
+  {/if}
+
+  <!-- createTable expects this element as footer target -->
+  <div id="footer"></div>
+  <div use:createTable={tableParams}></div>
+</main>

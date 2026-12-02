@@ -4,8 +4,8 @@
     import { onDestroy } from 'svelte';
     import { push } from 'svelte-spa-router';
     import { firstValueFrom, map, Observable, of, switchMap } from 'rxjs';
-    import { Table, appendColumnSelectorMenu, tableView as view } from '@web-apps/svelte-tabulator';
-    import type { CellComponent, Options, TableView } from '@web-apps/svelte-tabulator';
+    import { createTable, appendColumnSelectorMenu } from '@web-apps/svelte-tabulator';
+    import type { CellComponent, ColumnComponent, Options, TableView } from '@web-apps/svelte-tabulator';
     import { createDefault } from '../../utils/content.helper';
     import type { Entity, Collection } from '../../models/schema.type';
     import { currentClientUser } from '../../stores/app.store';
@@ -15,13 +15,14 @@
     import type { DocumentSourceOptions } from '../../stores/data-source.types';
     import { showError, showInfo } from '../../stores/notification.store';
     import { prepareColumnDefinitions } from '../../utils/column.helper';
-    import { toStore } from '../../utils/rx.store';
+    import { fromStore, toStore } from '../../utils/rx.store';
     import Breadcrumb from '../ui/Breadcrumb.svelte';
     import Toolbar from '../ui/Toolbar.svelte';
     import Loading from '../ui/Loading.svelte';
     import Modal from '../ui/Modal.svelte';
     import PopupMenu from '../ui/PopupMenu.svelte';
     import CollectionImport from './CollectionImport.svelte';
+    import { writable } from 'svelte/store';
     
     export let schema$ = of<Collection | null>(null);
     export let documentStore$: Observable<DocumentStore<Entity>>;
@@ -74,7 +75,7 @@
     });
 
     const persistenceID$ = documentStore$.pipe(map(s => s.path?.split('/').filter((_, i) => i % 2 === 0).join('_')));
-    const columns$ = schema$.pipe(map(s => prepareColumnDefinitions(s, { 
+    const columnDefs$ = schema$.pipe(map(s => prepareColumnDefinitions(s, { 
         idField,
         maxWidth: 800, 
         maxHeight: 300,
@@ -89,6 +90,7 @@
             }
         ]
     })));
+    const currentColumns = writable<ColumnComponent[]>([]);
 
     /**
      * Sets a fixed height to enable Tabulator's Virtual DOM.
@@ -118,6 +120,8 @@
 
     function tableInit(view: TableView) {
         appendColumnSelectorMenu(view);
+        currentColumns.set(view.table.getColumns(false).filter(c => c.getField()));
+
         const holder = view.table.rowManager.element;
         view.table.on('scrollVertical', (top: number) => handleInfiniteScroll(holder, top));
         view.table.on('dataFiltered', () => handleInfiniteScroll(holder, holder.scrollTop));
@@ -206,9 +210,17 @@
         {#if $documents}
         <CollectionImport bind:showSelectFile={showImportDialog} on:confirmed={({ detail }) => importDocuments(detail)}>
             <!-- on path change columns must be invalidated to keep them in sync -->
-            {#key $columns$}
-            <Table {idField} columns={$columns$} data={documents} {options} persistenceID={$persistenceID$}
-                on:init={({ detail }) => tableInit(detail)} />
+            {#key $columnDefs$}
+            <div id="table" use:createTable={{
+                ...options,
+                idField,            
+                columns: $columnDefs$,
+                data$: fromStore(documents),
+                persistenceID: $persistenceID$, 
+                groupByLabel: 'Group by',
+                onInit: tableInit,
+                onError: (err) => showError(`${err}`)
+            }}></div>
             {/key}
         </CollectionImport>
         {/if}
@@ -228,27 +240,38 @@
 {/await}
 
 <PopupMenu bind:this={moreMenu}>
-    <div class="small popup-menu no-wrap y-flex">
+    <div class="column-menu small popup-menu no-wrap y-flex">
         <span class="menu-item no-wrap">
             <input type="checkbox" id="bulk-edit-override" bind:checked={dsOptions.bulkEditUpdateSameValuesOnly} />
             <label for="bulk-edit-override">Only update same values in bulk edit mode</label>
         </span>
-        {#each $columns$ as col}
-            {#if col.title}
+        {#each $currentColumns as col}
             <span class="menu-item no-wrap">
-                <input type="checkbox" id={col.field} 
-                    checked={col.field && $view.table.getColumn(col.field).isVisible() || false} 
-                    on:change={() => col.field && $view.table.getColumn(col.field).toggle()} />
-                <label for={col.field}>{col.title}</label>
+                <input type="checkbox" id={col.getField()} 
+                    checked={col.isVisible() || false} 
+                    on:change={() => col.toggle()} />
+                <label for={col.getField()}>{col.getField()}</label>
             </span>
-            {/if}
         {/each}
     </div>
 </PopupMenu>
 
 <style lang="scss">
-    .menu-item {
-        padding: .2rem .6rem;
-    }
+  .menu-item {
+    padding: .2rem .6rem;
+  }
+
+  #table {
+    overflow: auto;
+    width: 100%;
+    height: 100%;
+    max-height: 100%;
+    overflow: hidden;
+  }
+
+  .column-menu {
+    max-height: 100%;
+    overflow-y: auto;
+  }
 </style>
 
