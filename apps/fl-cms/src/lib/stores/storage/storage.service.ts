@@ -1,12 +1,16 @@
 import type { FirebaseStorage, StorageReference } from "firebase/storage";
 import { ref, listAll, getDownloadURL, uploadBytes, deleteObject } from "firebase/storage";
-import { BehaviorSubject, catchError, from, map, Observable, of, Subscription } from "rxjs";
-import { derived } from "svelte/store";
-import { appStore } from "../app.store";
+import { BehaviorSubject, catchError, from, map, Observable, of, shareReplay, Subscription } from "rxjs";
+import { appAdapter$ } from "../app.store";
 import type { StorageItem } from "../../models/storage.type";
 import { showError } from "../notification.store";
 
-export const currentStorage = derived(appStore, (app) => new StorageService(app.getStorage()));
+// Subscribers share one StorageService. With refCount it is discarded after the last unsubscribe
+// (like the former derived store), so that its items$ cache never outlives the view using it.
+export const currentStorage$ = appAdapter$.pipe(
+    map((app) => new StorageService(app.getStorage())),
+    shareReplay({ bufferSize: 1, refCount: true }),
+);
 
 // Firebase Storage can't create empty folders
 const dummyFile = { name: '.init' } as File;

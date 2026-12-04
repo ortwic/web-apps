@@ -1,0 +1,200 @@
+# FL CMS: Migration Svelte 4 → 5 (Arbeitsanweisung für den Agenten)
+
+Geltungsbereich: `apps/fl-cms` und `packages/svelte-tabulator` im Monorepo `ortwic/web-apps`.
+Geprüft am Commit `11c45fa` (10.07.2026), am 01.12.2026.
+
+## Regeln
+
+- Das Migrationsskript (`sv migrate svelte-5`) NICHT verwenden.
+- Pro Sitzung genau EINEN offenen Punkt bearbeiten, danach prüfen, committen, abhaken.
+- Auf einem eigenen Branch arbeiten. Nicht pushen oder deployen ohne Rückfrage.
+- Verhalten nicht ändern, nebenbei nichts refactoren.
+- State und Streams in eigenem Code laufen über RxJS (Stufe A2).
+- Ist ein Check schlechter als vorher: anhalten und berichten, nicht Tests anpassen.
+- `apps/random-spa` nicht anfassen. `apps/song-repo` wird nicht mehr gebraucht (Stand
+  01.12.2026); es passt nicht mehr zum Svelte-5-Stand von `svelte-tabulator`.
+
+## Checks (im Repo-Root bzw. in `apps/fl-cms`)
+
+    pnpm install
+    pnpm -F @web-apps/svelte-tabulator package
+    cd apps/fl-cms
+    pnpm test:once        # braucht den Firestore-Emulator
+    pnpm vite build
+    pnpm check
+
+Gemessene Ausgangslage (ohne Emulator): 88 von 96 Tests grün, 8 Fehlschläge in
+`schema.service.test.ts`; `svelte-check` 16 Fehler; `vite build` erfolgreich.
+
+## Stufe 0: Sicherheitsnetz
+
+Vorhanden sind 7 Testdateien in fl-cms, keine davon testet eine `.svelte`-Komponente.
+Vor Stufe 2 Verhaltenstests ins Repo aufnehmen (Playwright mit Firebase-Emulator oder
+@testing-library/svelte):
+
+- [ ] Ausgangswerte mit Emulator messen und hier eintragen
+- [ ] `Collection.svelte`: Zelle bearbeiten, Bulk-Edit (laut Ortwin unzuverlässig,
+      nicht im Rahmen der Migration umbauen), Nachladen großer Collections
+- [ ] `MediaBrowser.svelte`: Liste erscheint nach dem Laden
+- [ ] `MarkdownEditor.svelte`: Bild auswählen und Dialog schließen
+- [ ] `Modal.svelte`, `PopupMenu.svelte`, `Input.svelte`
+- [ ] `Table.svelte`: Daten-Updates, Wechsel Hoch-/Querformat
+
+## Stufe A: Vorbereitung (noch auf Svelte 4)
+
+Jeder Punkt wird auf Svelte 4 umgesetzt und geprüft, ein Commit pro Punkt.
+Zeilennummern beziehen sich auf Commit `11c45fa`.
+
+### A1 Brüche beim Upgrade (unter Svelte 4 geprüft: Build, Checks, Verhaltensvergleich)
+
+- [ ] `MarkdownEditor.svelte`: `$on` → `on:select` / `on:close`
+- [ ] `MediaBrowser.svelte`: `$: items = $items$;` und `{items}` verwenden
+- [ ] `db/document.service.ts`: `Invalidator<T[]>` → `() => void`
+
+### A2 Svelte Stores → RxJS
+
+Muster:
+
+```ts
+export function createCurrentUser() {
+    const user = new BehaviorSubject<User | null>(null);
+
+    return {
+        user$: user.asObservable(),
+        setUser(next: User | null) {
+            user.next(next);
+        },
+    };
+}
+
+export const appAdapter$ = settings$.pipe(
+    map((settings) => new FirebaseAppAdapter(settings)),
+    shareReplay({ bufferSize: 1, refCount: false }),
+);
+```
+
+Regeln:
+
+- Jedes frühere `derived` bekommt `shareReplay`, sonst erzeugt jeder Leser eine eigene
+  Instanz (z. B. mehrere `StorageService` mit getrenntem Zustand). Zentrale Instanzen:
+  `refCount: false`. Streams mit Firestore-Listenern: `refCount: true`.
+- `BehaviorSubject` bleibt privat; Änderungen nur über Methoden.
+- `get(store)` → `firstValueFrom(...)` bzw. gekapselter Getter für den aktuellen Wert.
+- `subscribe` liefert eine `Subscription` (`.unsubscribe()`), keine Funktion.
+- `$name$` im Markup funktioniert weiter; der erste Wert kann `undefined` sein.
+
+Reihenfolge, ein Commit pro Punkt (Konsumenten jeweils mit umstellen):
+
+- [x] `settings.store.ts` samt `settings.store.spec.ts` und `App.svelte` (Patch `fl-cms-a2-rxjs-settings-app.patch`; Fabrik `createSettingsStore()`, `restore()` statt `settingsStore.set(...)`)
+- [x] `app.store.ts`: `currentClientUser$`, `appAdapter$` (`shareReplay`); `appStore` bleibt vorläufig als Brücke (`toStore`) bis `currentStorage`/`currentFirestore` umgestellt sind
+- [x] `storage.service.ts`: `currentStorage` → `currentStorage$`; `file-url.action.ts`, `column.helper.ts`
+      (`get` auf `currentStorage`); Konsumenten `MarkdownEditor`, `MediaBrowser`, `ImageSelect` (Patch `fl-cms-a2-punkt3-currentstorage-rxjs.patch`)
+- [ ] `notification.store.ts` (`exists` abonniert heute ohne Abmeldung)
+- [ ] `document.service.ts`, `schema.service.ts`, `firestore.helper.ts` samt
+      `schema.service.test.ts` (Emulator nötig); `Index`, `CollectionEditor`, `Page`, `Config`
+- [ ] Komponenten ohne `derived`: `Page`, `SelectCollection`, `Header`, `Settings`,
+      `FirebaseConfigEditForm`, `Index` (reine Anzeigewerte dürfen `$:` sein)
+- [ ] `Collection.svelte`: `toStore` entfernen, Observables mit `shareReplay`
+- [ ] `rx.store.ts`: `toStore` löschen; `fromStore` nur noch für `svelte-spa-router`
+- [ ] `svelte-tabulator`: `media.store.ts`, `table-view.store.ts` (zusammen mit A5)
+
+### A3 Weitere Hindernisse für Runes
+
+- [ ] `FirebaseConfigEditForm`: `validateJson` (in `$:`) darf weder `config` setzen noch
+      `showError` als versteckten Nebeneffekt einer Berechnung auslösen
+- [ ] `Collection.svelte:207`: `bind:showSelectFile` → `bind:this`, Methode direkt aufrufen
+
+### A4 `createEventDispatcher` → Callback-Props (`export let onchanged`)
+
+Komponente und ALLE Aufrufer im selben Commit. DOM-Events (`on:click`) bleiben.
+
+- [ ] Unbenutzte Events entfernen: `Expand` (open, close), `PopupMenu` (hide), `DropZone` (enter)
+- [ ] `PropertyMap.svelte:115`: hört auf `change`, `SectionCards` sendet nur `changed`
+      (Fehler laut Codeanalyse; Korrektur ändert Verhalten, separat testen)
+- [ ] ui: `Breadcrumb`, `CodeEditor`, `DropZone`, `Input`, `MarkdownEditor`, `Modal`,
+      `Select`, `TagEditor`
+- [ ] media: `MediaList`, `MediaGrid`, `MediaBrowser`, `ImageDialog`
+- [ ] content: `ImageSelect`, `DynamicMap`, `SectionCards`, `Section`, `PropertyMap`
+      (die letzten drei rufen sich gegenseitig auf: zusammen umstellen), `CollectionImport`
+- [ ] common: `Login`, `TermsOfUseDialog`
+
+### A5 Table-Komponente (übernimmt Ortwin)
+
+- [ ] `Table.svelte` durch die Action aus `ortwic/song-repo`, Branch `develop`, ersetzen.
+      Auf Svelte 4 `table.action.ts` direkt nutzen: der Wrapper `table.svelte.ts` verwendet
+      `$state` (nur Svelte 5). App-spezifische Importe (`store/...`) entkoppeln.
+- Die Action erwartet `data$: Observable` (siehe A2, `Collection.svelte`).
+- Lücken der Action (Stand `c6397d4`): `SelectRowModule` nicht registriert; kein `addData`
+  für angehängte Zeilen; kein Suchfeld im Hochformat; kein `groupContextMenu`; kein
+  Schalter `enableResponsiveLayoutSupport`
+
+### A6 Direktiven und DOM-Zugriffe (optional)
+
+- [ ] `DynamicMap.svelte`: `addEventListener` in `init` → `on:click` mit gemerkter Tabelle
+      (`init` läuft bei jedem Neuaufbau der Tabelle, Listener sammeln sich)
+- [ ] `Modal.svelte`: `$: if (open)` + `bind:this` → `use:dialog={open}`
+- [ ] `PopupMenu.svelte`: `document.addEventListener` + `onDestroy` → `use:clickOutside`
+      (Capture-Phase beibehalten)
+- [ ] `MediaBrowser`, `TagEditor`: `tick()` + `focus()` → Fokus-Action (Zeitpunkt testen)
+- [ ] `on:...|preventDefault` → `event.preventDefault()` im Handler (23 Stellen)
+
+## Stufe 1: Svelte 5, Syntax bleibt (Legacy-Modus) — im Patch umgesetzt
+
+Nach Stufe A muss der Patch neu aufgebaut werden, er überschneidet sich mit A1, A2 und A4.
+
+- [x] Abhängigkeiten: `svelte ^5`, `vite-plugin-svelte ^4`, `svelte-check ^4`, `svelte-i18n ^4`
+- [x] `main.ts` (App und Tabulator-Demo): `mount()`
+- [x] `MarkdownEditor.svelte`: `$on` ersetzt
+- [x] `document.service.ts`: Typ `Invalidator` entfernt
+- [x] `MediaBrowser.svelte`: Store wird im Script gelesen (sonst endloser Ladekreis)
+- [x] `Table.svelte`: `setData` ignoriert die zerstörte Instanz (entfällt nach A5)
+- [ ] Manuell mit echtem Firebase-Projekt: Login, Tabelle, Dokument-Editor, Schema-Editor,
+      Medien (Upload, Löschen, Ordner), alle Routen
+- [ ] `pnpm test:once` mit Emulator
+- [ ] `svelte-spa-router` 3.3.0 erzeugt eine Build-Warnung (fehlende `exports`-Bedingung);
+      Update separat prüfen
+
+## Typische Fallen (in Stufe 1 aufgetreten)
+
+- Svelte 5 abonniert `$store` erst beim Lesen. Hängt ein Seiteneffekt im Stream (`tap`)
+  von Markup ab, das erst danach sichtbar wird, blockiert sich beides gegenseitig.
+- `$:` läuft erneut, sobald eine Store-Variable neu zugewiesen wird; `$store` kann dann
+  noch den alten Wert enthalten.
+- Ein erfolgreicher Build beweist nichts über das Laufzeitverhalten.
+
+## Stufe 2: Runes, eine Komponente pro Commit
+
+Reihenfolge: Blattkomponenten in `components/ui`, dann `media`, `common`, `settings`,
+`schema`, `content`, `routes`.
+
+Pro Komponente:
+
+- `export let` → `$props()`
+- `$:` mit reiner Berechnung → `$derived`; mit Seiteneffekt → `$effect`
+- Lokaler State, der die Anzeige aktualisieren muss → `$state`
+- `createEventDispatcher` → Callback-Props; ALLE Aufrufer im selben Commit anpassen
+- `on:click` → `onclick`; `<slot>` → `{@render ...}`, erst wenn alle Aufrufer passen
+  (Ausnahme: Custom Elements behalten `<slot>`)
+- Props, die in der Komponente verändert werden, hier entscheiden (Callback, lokaler
+  State oder `$bindable`): `Input`, `TagEditor`, `Expand`, `ImageSelect`, `SectionCards`,
+  `ImagePreview`, `TermsOfUseDialog`, `CollectionEditor`
+- Objekte, die an Tabulator, CodeMirror oder Firebase gehen: prüfen, ob `$state.raw`
+  nötig ist (`$state` erzeugt Proxys bei Objekten und Arrays)
+
+## Offene Punkte / Protokoll
+
+(Agent trägt hier nach jeder Sitzung ein: erledigt, Check-Ergebnisse, Auffälligkeiten.)
+
+### 03.12.2026: A2 Punkt 3 (`currentStorage`), Basis Branch `fl-cms/svelte5` @ a6294a4, unter Svelte 4
+
+- Erledigt: siehe Haken oben. Nicht committet, nicht gepusht (Patch).
+- Checks: vitest 88/96 (dieselben 8 Fehlschläge); svelte-check 17 Fehler / 5 Warnungen, Liste identisch zu a6294a4
+  (gemessen in dieser Umgebung; MD nennt 16, Abweichung ungeklärt); `vite build` ok; `tsc -p tsconfig.node.json` ok.
+- Verhaltensvergleich a6294a4 gegen neu, jeweils identisch: `app.py` (Auth-Emulator), `run.py`/`run2.py` (Mock-Harness),
+  `media.py` (echte App, echte Anmeldung, `firebase/storage` durch In-Memory-Fake ersetzt, da Storage-Emulator-Download gesperrt).
+- Abweichung von der Regel „zentrale Instanzen: refCount: false“: `currentStorage$` nutzt `refCount: true`, weil das alte
+  `derived` die Instanz nach dem letzten Abmelden verworfen hat (`StorageService.items$` ist ein `BehaviorSubject`-Cache).
+  Das ist aus dem Code abgeleitet, mit `refCount: false` nicht gemessen. Entscheidung offen.
+- `column.helper.ts`: `previewImage` löst den Storage beim Aufruf statt beim Spaltenaufbau auf (`prepareColumnDefinitions` bleibt synchron).
+- Nicht geprüft: Firestore-Pfade, `pnpm test:once` mit Emulator, echtes Firebase-Projekt.
+- Testskripte: `Harness.svelte` ohne `Table` (seit ff6c397 entfernt); `vite.harness.mjs` neu geschrieben (fehlte im Archiv).

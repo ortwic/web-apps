@@ -3,8 +3,7 @@
     import { combineLatest, of, switchMap, tap } from "rxjs";
     import type { StorageFile, StorageItem } from "../../models/storage.type";
     import { currentClientUser$ } from "../../stores/app.store";
-    import { currentStorage } from "../../stores/storage/storage.service";
-    import { fromStore } from "../../utils/rx.store";
+    import { currentStorage$ } from "../../stores/storage/storage.service";
     import { confirmed } from "../../utils/input.helper";
     import Breadcrumb from "../ui/Breadcrumb.svelte";
     import Loading from "../ui/Loading.svelte";
@@ -31,7 +30,7 @@
     let isLoading = true;
 
     const items$ = combineLatest([
-        fromStore(currentStorage),
+        currentStorage$,
         path.pipe(tap(() => isLoading = true))
     ]).pipe(
         switchMap(([storage, path]) => storage.listAll(path)),
@@ -47,7 +46,7 @@
     }
 
     async function withUrl(item: StorageItem): Promise<StorageFile> {
-        const url = await $currentStorage.getFileUrl(item.path);
+        const url = await $currentStorage$.getFileUrl(item.path);
         return { ...item, url };
     }
 
@@ -61,7 +60,7 @@
 
     function deleteClicked(item: StorageItem) {
         if (confirm('Delete?')) {
-            $currentStorage.deleteFile(item.path);
+            $currentStorage$.deleteFile(item.path);
         }
     }
 
@@ -73,7 +72,7 @@
     }
 
     function createFolder(event: Event & { currentTarget: EventTarget & HTMLInputElement }) {
-        $currentStorage.createFolder($path, event.currentTarget.value);
+        $currentStorage$.createFolder($path, event.currentTarget.value);
         promptVisible = false;
     }
 
@@ -86,7 +85,7 @@
     async function uploadFile() {
         if (upload.files?.length) {
             const file = upload.files[0];
-            await $currentStorage.uploadFile($path, file);
+            await $currentStorage$.uploadFile($path, file);
         }
     }
 </script>

@@ -170,5 +170,5 @@ export const appAdapter$ = settingsStore.settings$.pipe(
     shareReplay({ bufferSize: 1, refCount: false }),
 );
 
-// Temporary bridge until currentStorage and currentFirestore are based on RxJS.
+// Temporary bridge until currentFirestore is based on RxJS.
 export const appStore = toStore(appAdapter$);
