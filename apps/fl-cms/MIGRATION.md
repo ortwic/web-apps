@@ -89,7 +89,7 @@ Reihenfolge, ein Commit pro Punkt (Konsumenten jeweils mit umstellen):
 - [x] `app.store.ts`: `currentClientUser$`, `appAdapter$` (`shareReplay`); `appStore` bleibt vorläufig als Brücke (`toStore`) bis `currentStorage`/`currentFirestore` umgestellt sind
 - [x] `storage.service.ts`: `currentStorage` → `currentStorage$`; `file-url.action.ts`, `column.helper.ts`
       (`get` auf `currentStorage`); Konsumenten `MarkdownEditor`, `MediaBrowser`, `ImageSelect` (Patch `fl-cms-a2-punkt3-currentstorage-rxjs.patch`)
-- [ ] `notification.store.ts` (`exists` abonniert heute ohne Abmeldung)
+- [x] `notification.store.ts` (`exists` abonniert heute ohne Abmeldung); Konsument `Snackbar.svelte` (Patch `fl-cms-a2-notification-store-rxjs.patch`)
 - [ ] `document.service.ts`, `schema.service.ts`, `firestore.helper.ts` samt
       `schema.service.test.ts` (Emulator nötig); `Index`, `CollectionEditor`, `Page`, `Config`
 - [ ] Komponenten ohne `derived`: `Page`, `SelectCollection`, `Header`, `Settings`,
@@ -194,7 +194,48 @@ Pro Komponente:
   `media.py` (echte App, echte Anmeldung, `firebase/storage` durch In-Memory-Fake ersetzt, da Storage-Emulator-Download gesperrt).
 - Abweichung von der Regel „zentrale Instanzen: refCount: false“: `currentStorage$` nutzt `refCount: true`, weil das alte
   `derived` die Instanz nach dem letzten Abmelden verworfen hat (`StorageService.items$` ist ein `BehaviorSubject`-Cache).
-  Das ist aus dem Code abgeleitet, mit `refCount: false` nicht gemessen. Entscheidung offen.
+  Entscheidung 04.12.: `refCount: true` bleibt; per Test festgeschrieben (siehe Nachtrag).
 - `column.helper.ts`: `previewImage` löst den Storage beim Aufruf statt beim Spaltenaufbau auf (`prepareColumnDefinitions` bleibt synchron).
 - Nicht geprüft: Firestore-Pfade, `pnpm test:once` mit Emulator, echtes Firebase-Projekt.
 - Testskripte: `Harness.svelte` ohne `Table` (seit ff6c397 entfernt); `vite.harness.mjs` neu geschrieben (fehlte im Archiv).
+
+### 04.12.2026: Nachtrag A2 Punkt 3 (Folgecommit auf 59cee4a)
+
+- `firstValueFrom(currentStorage$)` ersetzt durch `getCurrentValue(source$, name)` (`utils/rx.helper.ts`, gekapselter Getter
+  laut A2-Regel). Er liest den Wert synchron und wirft, wenn die Quelle nicht synchron emittiert oder ohne Wert endet
+  (statt endlos zu warten); Fehler der Quelle werden unverändert weitergeworfen. Eingesetzt in `file-url.action.ts` und
+  `column.helper.ts` (`previewImage`, dort weiter über das bestehende `.catch(console.warn)`).
+- Neue Tests: `rx.helper.spec.ts` (10), `storage.service.spec.ts` (9; `firebase/*` gemockt). Sie legen fest: Settings-Wechsel
+  liefert neue Adapter und neue `StorageService`-Instanz, auch für Abonnenten, die erst danach kommen; kein Übertrag von
+  `items$`; Instanz wird nach dem letzten Abmelden verworfen.
+- Gegenprobe (Code absichtlich kaputt gemacht, Tests schlagen fehl): `take(1)` in `currentStorage$` (5 Tests rot),
+  `take(1)` in `appAdapter$` (6 rot), `refCount: false` (1 rot, nur der Test zum Verwerfen).
+- Checks: vitest 107/115 (dieselben 8 Fehlschläge); svelte-check unverändert (17 Fehler, Liste identisch); `vite build` ok;
+  `tsc -p tsconfig.node.json` ok; `media.py` identisch zu a6294a4.
+- Nicht Teil der Migration, separat zu betrachten:
+  - (vom Entwickler gemeldet) Wechsel von Emulator- auf reguläre Settings ist problematisch: die emulatorspezifische
+    Initialisierung (`emulatedFirestores`/`emulatedStorages`/`currentAuths`, `connect*Emulator`) wurde schon aufgerufen und
+    wird nicht verworfen. Umgekehrt (regulär → Emulator) funktioniert es. Nicht analysiert.
+  - (nur aus dem Code gelesen, nicht ausgeführt) `FirebaseAppAdapter.getClientApp` nutzt `getApps().find(name)` mit dem
+    Projektschlüssel als Namen; wird eine Konfiguration unter gleicher `projectId` geändert, bleibt die zuvor
+    initialisierte Firebase-App mit den alten Optionen bestehen.
+  - (nur aus dem Code gelesen) `settingsStore.load()` gibt bei leerem localStorage das Objekt `DefaultAppSettings` selbst
+    zurück; `save*()` verändert dieses dann.
+
+### 04.12.2026: A2 `notification.store.ts`, Basis d65e94d, unter Svelte 4 (auf ausdrückliche Freigabe in derselben Sitzung wie Punkt 3)
+
+- `messageStack` ist jetzt eine Fabrik `createMessageStack()` mit privatem `BehaviorSubject`: `messages$`, `push`, `pop`, `exists`.
+  `exists` liest den aktuellen Wert direkt; das frühere Abonnement ohne Abmeldung (Leck bei jedem `show*`-Aufruf) entfällt.
+  `showInfo`/`showWarn`/`showError` unverändert. `Snackbar.svelte`: `$messageStack` → `$messages$`. Weitere Konsumenten von
+  `messageStack` gibt es nicht (alle anderen nutzen `show*`).
+- Neu: `notification.store.spec.ts` (16 Tests, Fake-Timer). Die Tests zu `show*` (7) laufen auch gegen die alte Implementierung grün
+  (temporäre Kopie, wieder entfernt): Verhalten gleich.
+- Gegenprobe mit absichtlich kaputtem Code (Reihenfolge, `pop`, Typvergleich in `exists`, invertiertes `exists`, Timeout):
+  jeweils 1 bis 7 Tests rot.
+- Checks: vitest 123/131 (dieselben 8 Fehlschläge); svelte-check unverändert (17 Fehler, Liste identisch); `vite build` ok;
+  `tsc -p tsconfig.node.json` ok. Browser (`snackbar.py`, echte App, Auth-Emulator): Meldungen, Reihenfolge, Typen und Verschwinden
+  nach 5 s identisch zu d65e94d.
+- Nicht Teil der Migration (bestehendes Verhalten, mit der neuen Implementierung gemessen; `show`/`pop` sind unverändert):
+  Der Timer in `show()` ruft `pop()` auf und entfernt damit die älteste Meldung, nicht die eigene. `showError('long', 10)` gefolgt
+  von `showInfo('short', 5)`: nach 5 s verschwindet `long`, `short` bleibt bis 10 s.
+- Nicht geprüft: Verhalten unter Svelte 5.

@@ -1,10 +1,12 @@
 <script lang="ts">
     import { fade } from 'svelte/transition';
     import { messageStack } from '../../stores/notification.store';
+
+    const { messages$ } = messageStack;
 </script>
 
 <section>
-    {#each $messageStack as item}
+    {#each $messages$ as item}
         <div class="message {item.type}" in:fade={{ duration: 200 }} out:fade={{ duration: 200 }}>
             {item.message}
             <slot name="message"></slot>
