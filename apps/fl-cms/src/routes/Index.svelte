@@ -10,8 +10,8 @@
     import Modal from '../lib/components/ui/Modal.svelte';
     import SelectCollection from '../lib/components/schema/SelectCollection.svelte';
 
-    const schemaStore = createSchemaStore();
-    const schemas = $schemaStore;
+    const schemaStore$ = createSchemaStore();
+    const schemas$ = $schemaStore$.collections$;
 
     $: disabled = !$currentClientUser$;
 
@@ -31,7 +31,7 @@
         if (!path) {
             return showWarn('Invalid collection name');
         }
-        const exists = $schemas.some((item) => item.path === path);
+        const exists = $schemas$.some((item) => item.path === path);
         if (exists) {
             return showWarn('Collection already exists');
         }
@@ -39,7 +39,7 @@
         pathInput.value = '';
 
         try {
-            return $schemaStore?.createCollections(path);
+            return $schemaStore$?.createCollections(path);
         } catch (ex: any) {
             showError(ex.message);
         }
@@ -57,7 +57,7 @@
             message += `\n\nWARNING! This collections will be removed too:\n${subs}`;
         }
         if (confirm(message)) {
-            return $schemaStore?.removeCollections(item.path);
+            return $schemaStore$?.removeCollections(item.path);
         }
     }
 </script>
@@ -68,7 +68,7 @@
 
 <section class="content-64">
     <div class="grid">
-        {#each $schemas as item, i}
+        {#each $schemas$ as item, i}
             <div class="flex-center item emphasis">
                 <div class="actions">
                     <a role="button" class="icon clear" href="#/config/{item.path}" title="config {item.path}" 

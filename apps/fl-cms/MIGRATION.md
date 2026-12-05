@@ -92,6 +92,7 @@ Reihenfolge, ein Commit pro Punkt (Konsumenten jeweils mit umstellen):
 - [x] `notification.store.ts` (`exists` abonniert heute ohne Abmeldung); Konsument `Snackbar.svelte` (Patch `fl-cms-a2-notification-store-rxjs.patch`)
 - [ ] `document.service.ts`, `schema.service.ts`, `firestore.helper.ts` samt
       `schema.service.test.ts` (Emulator nötig); `Index`, `CollectionEditor`, `Page`, `Config`
+      — umgesetzt (05.12., siehe Protokoll); Haken erst nach `pnpm test:once` mit Emulator
 - [ ] Komponenten ohne `derived`: `Page`, `SelectCollection`, `Header`, `Settings`,
       `FirebaseConfigEditForm`, `Index` (reine Anzeigewerte dürfen `$:` sein)
 - [ ] `Collection.svelte`: `toStore` entfernen, Observables mit `shareReplay`
@@ -239,3 +240,19 @@ Pro Komponente:
   Der Timer in `show()` ruft `pop()` auf und entfernt damit die älteste Meldung, nicht die eigene. `showError('long', 10)` gefolgt
   von `showInfo('short', 5)`: nach 5 s verschwindet `long`, `short` bleibt bis 10 s.
 - Nicht geprüft: Verhalten unter Svelte 5.
+
+### 05.12.2026: A2 `document.service.ts`, `schema.service.ts`, `firestore.helper.ts`, Basis ab79d06, unter Svelte 4
+
+- `DocumentStore`: `documents$` statt `subscribe`. `SchemaStore`: `collections$` statt `subscribe`.
+- `currentFirestore` → `currentFirestore$`; `createSchemaStore` liefert ein Observable. Brücke `appStore` entfernt.
+- `refCount: true` für `currentFirestore$`, `createSchemaStore`, `collections$` (wie das frühere `derived`).
+- Konsumenten: `Index`, `Config`, `Page`, `CollectionEditor`, zusätzlich `SelectCollection` (las `DocumentStore` als Store;
+  dessen `derived` ist damit entfallen).
+- Neu: `firestore.helper.spec.ts` (2). `schema.service.test.ts` und `data-source.store.spec.ts` angepasst.
+- Checks: vitest 125/133 ohne Emulator (dieselben 8 Fehlschläge); svelte-check 17 Fehler wie vorher (nur Zeilen verschoben);
+  `vite build` ok; `tsc -p tsconfig.node.json` ok.
+- Mit temporärem In-Memory-Firestore-Fake (nicht im Repo): die 8 Schema-Tests alt und neu grün; Browservergleich alt/neu
+  (Index, Unter-Collection-Dialog, Collection, Dokument, Config, Live-Update) identisch, keine Seitenfehler.
+- Offen: `pnpm test:once` mit Emulator; Anlegen/Löschen/Speichern in der Oberfläche; echtes Firebase-Projekt.
+- Nachtrag (auf Wunsch von Ortwin): `documents$` ohne `BehaviorSubject`; der `onSnapshot`-Listener entsteht beim ersten
+  Abonnement und wird nach dem letzten abgemeldet (`refCount: true`). `unsubscribe` an `DocumentStore`/`SchemaStore` entfällt.

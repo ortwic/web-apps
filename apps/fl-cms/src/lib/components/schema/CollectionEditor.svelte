@@ -25,13 +25,13 @@
 
     $: disabled = !$currentClientUser$;
 
-    const schemaStore = createSchemaStore();
+    const schemaStore$ = createSchemaStore();
     const service = createDocumentStore(item.path);
     const documents = service.pipe(switchMap(s => s.getDocuments()));
 
     async function saveCollection() {
         try {
-            await $schemaStore.updateProperties(item, false);
+            await $schemaStore$.updateProperties(item, false);
             showInfo(`${item.path} saved`);
             dirty = false;
             if (window.history.length) {

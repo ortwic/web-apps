@@ -1,5 +1,4 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
-import { get } from "svelte/store";
 import { collection, doc, setDoc, type Firestore } from "firebase/firestore";
 import type { RulesTestEnvironment } from "@firebase/rules-unit-testing";
 import { SchemaStore } from './schema.service';
@@ -8,12 +7,14 @@ import type { Properties } from '../../packages/firecms_core/types/properties.si
 import { DocumentStore } from './document.service';
 import type { Collection } from '../../models/schema.type';
 import { schemeNestedSub, schemeRoot, schemeSub } from '../../../tests/seed.data';
-import { firstValueFrom } from 'rxjs';
+import { firstValueFrom, type Subscription } from 'rxjs';
+import { getCurrentValue } from '../../utils/rx.helper';
 
 describe('schema store CRUD firebase tests', () => {
     let testEnv: RulesTestEnvironment | null;
     let store: DocumentStore<Collection>;
     let scheme: SchemaStore;
+    let listener: Subscription;
 
     beforeEach(async () => {
         testEnv = await setupTestEnvironment('fl-cms-test');
@@ -27,10 +28,12 @@ describe('schema store CRUD firebase tests', () => {
             store = new DocumentStore<Collection>(firestore, '__schema');
         } 
         scheme = new SchemaStore(store);
+        // keeps the Firestore listener open, so that getCurrentValue() sees the latest documents
+        listener = scheme.collections$.subscribe();
     });
 
     afterEach(async () => {
-        scheme?.unsubscribe();
+        listener?.unsubscribe();
 
         await testEnv?.clearFirestore();
         await testEnv?.cleanup()
@@ -106,7 +109,7 @@ describe('schema store CRUD firebase tests', () => {
 
     it('should update properties without override', async () => {
         await scheme.createCollections('foo');
-        const [fooExt] = get(scheme);
+        const [fooExt] = getCurrentValue(scheme.collections$);
         
         // act
         await scheme.updateProperties({ ...fooExt!, properties: { num: { dataType: 'number' } } }, false);
@@ -126,7 +129,7 @@ describe('schema store CRUD firebase tests', () => {
 
     it('should update properties on level 1 twice', async () => {
         await scheme.createCollections('foo/bar');
-        const [fooExt] = get(scheme);
+        const [fooExt] = getCurrentValue(scheme.collections$);
 
         // act #1
         await scheme.updateProperties({ ...fooExt!, properties: { foo: { dataType: 'number' } } }, false);
@@ -150,7 +153,7 @@ describe('schema store CRUD firebase tests', () => {
 
     it('should update properties on level 2 twice', async () => {
         await scheme.createCollections('foo/bar/baz');
-        let [fooExt, barExt] = get(scheme);
+        let [fooExt, barExt] = getCurrentValue(scheme.collections$);
 
         // act #1
         await scheme.updateProperties({ ...fooExt!, properties: { foo: { dataType: 'number' } } }, false);
@@ -164,7 +167,7 @@ describe('schema store CRUD firebase tests', () => {
         expect((<Properties>foo?.properties).foo?.dataType).equals('number');
         expect((<Properties>bar?.properties).bar?.dataType).equals('date');
 
-        [fooExt, barExt] = get(scheme);
+        [fooExt, barExt] = getCurrentValue(scheme.collections$);
 
         // act #2
         await scheme.updateProperties({ ...fooExt!, properties: { baz: { dataType: 'string' } } }, false);
@@ -182,7 +185,7 @@ describe('schema store CRUD firebase tests', () => {
 
     it('should update nested properties on level 3', async () => {
         await scheme.createCollections('foo/bar/baz');
-        const [fooExt, barExt, bazExt] = get(scheme);
+        const [fooExt, barExt, bazExt] = getCurrentValue(scheme.collections$);
 
         // act #1
         await scheme.updateProperties({ ...fooExt!, properties: { foo: { dataType: 'number' } } }, false);
@@ -207,7 +210,7 @@ describe('schema store CRUD firebase tests', () => {
         await scheme.updateProperties({ ...bazExt!, properties: { baz: { dataType: 'string' } } }, false);
         
         // assert #3
-        const docs = get(store);
+        const docs = getCurrentValue(store.documents$);
         expect(docs.find(d => d.id === 'foo')).toBeTruthy();
         expect(docs.find(d => d.id === 'bar')).toBeFalsy();
         expect(docs.find(d => d.id === 'baz')).toBeFalsy();

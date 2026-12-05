@@ -6,9 +6,9 @@
     import { createSchemaStore } from "../lib/stores/db/firestore.helper";
     import { fromStore } from "../lib/utils/rx.store";
 
-    const schemaStore = createSchemaStore();
+    const schemaStore$ = createSchemaStore();
     const schema = combineLatest([
-        fromStore(schemaStore),
+        schemaStore$,
         fromStore(params)
     ]).pipe(switchMap(([store, p]) => p?.wild ? store.getCollectionFromSchemaPath(...p?.wild.split('/')) : of(null)));
 </script>

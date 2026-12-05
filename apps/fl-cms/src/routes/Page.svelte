@@ -20,7 +20,7 @@
 
     const pathInfo$ = fromStore(derived(params, (p) => parsePath(p?.wild)));
     const documentStore$ = createDocumentStore<Content>(pathInfo$.pipe(map((p) => p?.path)));
-    const schema$ = combineLatest([fromStore(createSchemaStore()), pathInfo$]).pipe(
+    const schema$ = combineLatest([createSchemaStore(), pathInfo$]).pipe(
         switchMap(([store, info]) => store.getCollectionFromFullPath(info?.path)),
     );
     const contentService$ = combineLatest([documentStore$, schema$, pathInfo$]).pipe(

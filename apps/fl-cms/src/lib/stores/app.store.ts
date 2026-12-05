@@ -5,7 +5,6 @@ import { connectAuthEmulator, EmailAuthProvider, getAuth, GoogleAuthProvider, on
 import { Firestore, connectFirestoreEmulator, getFirestore } from "firebase/firestore";
 import { connectStorageEmulator, getStorage, type FirebaseStorage } from "firebase/storage";
 import { getProjectKey, shouldUseEmulator } from "../utils/app.helper";
-import { toStore } from "../utils/rx.store";
 import { showError, showInfo, showWarn } from "./notification.store";
 import { settingsStore } from "./settings.store";
 import type { AppConfig, AppSettings } from "./settings.type";
@@ -169,6 +168,3 @@ export const appAdapter$ = settingsStore.settings$.pipe(
     map((settings) => new FirebaseAppAdapter(settings)),
     shareReplay({ bufferSize: 1, refCount: false }),
 );
-
-// Temporary bridge until currentFirestore is based on RxJS.
-export const appStore = toStore(appAdapter$);

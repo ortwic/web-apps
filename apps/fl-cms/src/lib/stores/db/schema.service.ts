@@ -1,16 +1,16 @@
-import { derived, type Readable } from "svelte/store";
-import { firstValueFrom, map, of, Observable } from "rxjs";
+import { firstValueFrom, map, of, shareReplay, Observable } from "rxjs";
 import { merge as deepmerge } from 'ts-deepmerge';
 import type { Collection } from "../../models/schema.type";
 import type { DocumentStore } from "./document.service";
 
-export class SchemaStore implements Readable<Collection[]> {
-    subscribe: Readable<Collection[]>['subscribe'];
-    unsubscribe = () => {};
+export class SchemaStore {
+    readonly collections$: Observable<Collection[]>;
 
     constructor(private store: DocumentStore<Collection>) {
-        this.subscribe = derived(this.store, this.flatNestedCollections).subscribe;
-        this.unsubscribe = this.store.unsubscribe;
+        this.collections$ = this.store.documents$.pipe(
+            map((documents) => this.flatNestedCollections(documents)),
+            shareReplay({ bufferSize: 1, refCount: true }),
+        );
     }
 
     private flatNestedCollections(documents: Collection[]) {
