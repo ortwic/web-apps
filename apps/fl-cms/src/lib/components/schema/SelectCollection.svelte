@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { link } from "svelte-spa-router";
+    import { link } from "@keenmate/svelte-spa-router";
     import { map } from "rxjs";
     import type { Collection } from "../../models/schema.type";
     import Modal from "../ui/Modal.svelte";

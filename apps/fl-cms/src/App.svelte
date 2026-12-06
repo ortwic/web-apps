@@ -1,28 +1,12 @@
 <script lang="ts">
     import { t } from 'svelte-i18n';
     import { onMount } from 'svelte';
-    import Router, { push } from 'svelte-spa-router';
+    import { Router, push } from '@keenmate/svelte-spa-router';
     import { APP_AUTHOR, APP_DESCRIPTION, APP_ISSUES, APP_KEYWORDS, APP_LICENSE, APP_TITLE, APP_URL, APP_VERSION } from './app.info';
     import { settingsStore } from './lib/stores/settings.store';
     import Header from './lib/components/common/Header.svelte';
     import Snackbar from './lib/components/common/Snackbar.svelte';
-    import Config from './routes/Config.svelte';
-    import Document from './routes/Page.svelte';
-    import Media from './routes/Media.svelte';
-    import Settings from './routes/Settings.svelte';
-    import Index from './routes/Index.svelte';
-    import NotFound from './routes/NotFound.svelte';
-
-    const routes = {
-        '/': Index,
-        '/config/*': Config,
-        '/page': Index,
-        '/page/*': Document,
-        '/media': Media,
-        '/media/*': Media,
-        '/settings': Settings,
-        '*': NotFound,
-    };
+    import { routes } from './routes.setup';
 
     // ensure settings are loaded on client side only
     onMount(() => {

@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { push, querystring } from 'svelte-spa-router';
+    import { push, querystring } from '@keenmate/svelte-spa-router';
     import { colorScheme } from '@web-apps/svelte-tabulator';
     import { APP_FUNDING, APP_TITLE } from '../app.info';
     import Login from '../lib/components/common/Login.svelte';
@@ -12,8 +12,11 @@
     import TermsOfUseDialog from '../lib/components/common/TermsOfUseDialog.svelte'; 
     
     $: themeIcon = $colorScheme === 'light' ? 'bx-moon' : 'bx-sun';
-    $: targetUrl = $querystring?.split('=')[1] ?? '/';
     let disabled = !settingsStore.anySettings();
+
+    function returnUrl() {
+        return querystring()?.split('=')[1] ?? '/';
+    }
 
     function toggleTheme() {
         document.documentElement.classList.remove($colorScheme);
@@ -31,7 +34,7 @@
         {#if $currentClientUser$}
         <Logout user={$currentClientUser$} />
         {:else}
-        <Login on:login={() => push(targetUrl)} />
+        <Login on:login={() => push(returnUrl())} />
         {/if}
         <button on:click={() => push('/')} disabled={!$appAdapter$.validConfig}>
             <i class="bx bxs-grid"></i> Index

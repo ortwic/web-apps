@@ -1,11 +1,11 @@
 <script lang="ts">
-    import { link, params } from 'svelte-spa-router';
+    import { link, routeParams } from '@keenmate/svelte-spa-router';
     import { combineLatest, map, shareReplay, switchMap } from 'rxjs';
     import type { Content } from '../lib/models/content.type';
     import { ContentService } from '../lib/stores/db/content.service';
     import { APP_TITLE } from "../app.info";
     import { createDocumentStore, createSchemaStore } from '../lib/stores/db/firestore.helper';
-    import { fromStore } from '../lib/utils/rx.store';
+    import { fromRune } from '../lib/utils/rune.svelte';
     import List from '../lib/components/content/Collection.svelte';
     import Details from '../lib/components/content/Document.svelte';
     import PopupMenu from '../lib/components/ui/PopupMenu.svelte';
@@ -17,8 +17,8 @@
         id?: string;
     };
 
-    const pathInfo$ = fromStore(params).pipe(
-        map((p) => parsePath(p?.wild)),
+    const pathInfo$ = fromRune(() => routeParams<{ wild?: string }>()?.wild).pipe(
+        map((wild) => parsePath(wild)),
         shareReplay({ bufferSize: 1, refCount: true }),
     );
     const documentStore$ = createDocumentStore<Content>(pathInfo$.pipe(map((p) => p?.path)));
@@ -29,7 +29,7 @@
         map(([store, schema, path]) => new ContentService(store, schema, path?.id)),
     );
 
-    let selectCollectionMenu: PopupMenu;
+    let selectCollectionMenu = $state<PopupMenu>();
 
     function parsePath(wild: string | undefined): PathInfo | undefined {
         const segments = wild?.split('/') || [];
@@ -84,7 +84,7 @@
             </a>
             {#if $schema$?.subcollections?.length}
             <button title="Select subcollection" class="icon clear" 
-                on:click={(ev) => selectCollectionMenu.showPopupMenu(ev)}>
+                onclick={(ev) => selectCollectionMenu?.showPopupMenu(ev)}>
                 <i class="bx bx-list-ul"></i>
             </button>
             {/if}

@@ -2,7 +2,7 @@
     import '../../../styles/tabulator.css';
     import yaml from 'js-yaml';
     import { onDestroy } from 'svelte';
-    import { push } from 'svelte-spa-router';
+    import { push } from '@keenmate/svelte-spa-router';
     import { firstValueFrom, map, Observable, of, shareReplay, switchMap } from 'rxjs';
     import { createTable, appendColumnSelectorMenu } from '@web-apps/svelte-tabulator';
     import type { CellComponent, ColumnComponent, Options, TableView } from '@web-apps/svelte-tabulator';

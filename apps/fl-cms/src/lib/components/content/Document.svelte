@@ -1,6 +1,6 @@
 <script lang="ts">
     import { flip } from 'svelte/animate';
-    import { params, push } from 'svelte-spa-router';
+    import { push } from '@keenmate/svelte-spa-router';
     import json from 'json5';
     import { Observable, switchMap } from 'rxjs';
     import Toolbar from '../ui/Toolbar.svelte';
@@ -105,7 +105,7 @@
             </div>
         </PopupMenu>
     {:else}
-        <h2 class="emphasis">Document '{$params?.wild}' not found</h2>
+        <h2 class="emphasis">Document '{path}' not found</h2>
     {/if}
 </section>
 

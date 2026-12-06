@@ -2,7 +2,7 @@
     import json from 'json5';
     import { onMount } from 'svelte';
     import { map } from 'rxjs';
-    import { querystring } from 'svelte-spa-router';
+    import { querystring } from '@keenmate/svelte-spa-router';
     import { settingsStore } from '../../stores/settings.store';
     import type { AppConfig } from '../../stores/settings.type';
     import { showError, showInfo } from '../../stores/notification.store';
@@ -28,8 +28,8 @@
     onMount(() => setConfigFromUrl());
 
     function setConfigFromUrl() {
-        if($querystring) {
-            const params = new URLSearchParams($querystring);
+        if (querystring()) {
+            const params = new URLSearchParams(querystring());
             const projectId = params.get('projectId');
             const apiKey = params.get('apiKey');
             const authDomain = params.get('authDomain') ?? `${projectId}.firebaseapp.com`;

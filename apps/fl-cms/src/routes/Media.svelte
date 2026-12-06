@@ -1,15 +1,14 @@
 <script lang="ts">
-    import { params, push } from 'svelte-spa-router';
-    import { map } from 'rxjs';
+    import { routeParams, push } from '@keenmate/svelte-spa-router';
     import { APP_TITLE } from '../app.info';
     import MediaBrowser from '../lib/components/media/MediaBrowser.svelte';
     import ImagePreview from '../lib/components/media/ImagePreview.svelte';
     import type { StorageFile } from '../lib/models/storage.type';
-    import { fromStore } from '../lib/utils/rx.store';
+    import { fromRune } from '../lib/utils/rune.svelte';
 
-    const path = fromStore(params).pipe(map((p) => p?.wild ?? ''));
+    const path = fromRune(() => routeParams<{ wild?: string }>()?.wild ?? '');
 
-    let preview: StorageFile | undefined;
+    let preview = $state<StorageFile>();
 </script>
 
 <svelte:head>

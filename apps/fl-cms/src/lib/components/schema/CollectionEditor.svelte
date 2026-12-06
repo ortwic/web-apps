@@ -1,6 +1,6 @@
 <script lang="ts">
     import { switchMap } from 'rxjs';
-    import { push } from 'svelte-spa-router';
+    import { push } from '@keenmate/svelte-spa-router';
     import type { Properties } from '../../packages/firecms_core/types/properties.simple';
     import { templates } from '../../schema/predefined-collections';
     import type { Collection, Entity } from '../../models/schema.type';

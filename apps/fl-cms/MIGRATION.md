@@ -100,7 +100,7 @@ sie folgen nach Stufe 1 (siehe „Reihenfolge ab hier“):
 - [x] Komponenten ohne `derived`: `Page`, `Header`, `Settings`, `Index` (`SelectCollection` war schon in A2/documents erledigt;
       `FirebaseConfigEditForm` enthielt kein `derived`); Anzeigewerte jetzt `$:`
 - [x] `Collection.svelte`: `toStore` entfernt, Observables `documents$`, `isLoading$`, `hasMore$`, `totalCount$` mit `shareReplay` (`refCount: true`)
-- [x] `rx.store.ts`: `toStore` gelöscht; `fromStore` nur noch für externe Stores (`svelte-spa-router`, `colorScheme`)
+- [x] `rx.store.ts`: `toStore` gelöscht; `fromStore` mit Stufe 2a ebenfalls (ersetzt durch `fromRune`)
 - [ ] `svelte-tabulator`: `media.store.ts`, `table-view.store.ts` (zusammen mit A5)
 
 ### A3 Weitere Hindernisse für Runes
@@ -157,14 +157,35 @@ Umgesetzt am 06.12.2026 auf dem Branch (Commit „upgrade to svelte 5 in legacy 
 - [ ] `pnpm test:once` mit Emulator auf Svelte 5
 - [ ] Manuell mit echtem Firebase-Projekt: Login, Tabelle, Dokument-Editor, Schema-Editor,
       Medien (Upload, Löschen, Ordner), alle Routen
-- [ ] `svelte-spa-router` 3.3.0 erzeugt eine Build-Warnung (fehlende `exports`-Bedingung);
-      Update separat prüfen
+- [x] `svelte-spa-router` 3.3.0 (Build-Warnung) ersetzt durch `@keenmate/svelte-spa-router` (Stufe 2a)
 - [ ] `svelte-collapse` (`Expand.svelte`) ist ein Svelte-4-Paket ohne Typen; unter Svelte 5 im Browser prüfen
 - Nicht getestet unter Svelte 5: Tabulator-Tabelle (`createTable`) und Bulk-Edit im Browser
 
+## Stufe 2a: Router `@keenmate/svelte-spa-router` und Runes für die Routen-Komponenten
+
+Umgesetzt am 06.12.2026. Hintergrund: `location()`, `querystring()` und `routeParams()` des neuen Routers sind
+nur in Runes-Komponenten reaktiv (in Legacy-Komponenten bleibt der erste Wert stehen, auch im Template; im Wegwerf-Projekt
+mit Svelte 5.60.2 geprüft). `push` und `link` funktionieren überall.
+
+- [x] Paket getauscht (`^5.3.0`, README: Node 22+ für Produktions-Builds), `src/routes.setup.ts` mit `defineRoutes`
+      (`routes`, `nav`, `paths`), `App.svelte` nutzt `routes`
+- [x] Runes: `Header` (`$derived`), `Config` (`$derived`), `Media` (`$state`), `Page` (`$state`); Parameter über `fromRune(() => routeParams()?.wild)`
+- [x] Legacy geblieben, weil nur einmalig oder bei Ereignis gelesen: `Settings` (`returnUrl()` beim Login),
+      `FirebaseConfigEditForm` (`querystring()` in `onMount`); `Document` braucht keinen Router mehr (`path` statt `$params?.wild`)
+- [x] `src/lib/utils/rune.helper.svelte.ts` (`fromRune`) ersetzt `rx.store.ts`/`fromStore`; muss während der
+      Komponenteninitialisierung aufgerufen werden (Effekt hängt an der Komponente). Eine erste Variante mit
+      `$effect.root` aktualisierte nur einmal, das hat der Browser-Test gezeigt, nicht der Unit-Test
+- [x] Tests: `rune.helper.spec.ts` (3), Host-Stub `src/tests/stubs/RuneHost.svelte`
+- [x] Checks: vitest 133/141 (nur Emulator-Tests), `svelte-check` Liste identisch zur Ausgangslage, `vite build` ok
+- [x] Browser (Firestore-Fake): Index, Collection, Dokument, Config (inkl. Unterpfad und unbekannter Pfad) mit
+      Routenwechseln ohne Reload, Header-Link mit `return`, Settings, 404
+- [ ] Nicht im Browser geprüft: `Media`-Route (Fake ohne Storage), Login-Rückkehr (`returnUrl`), `FirebaseConfigEditForm` mit URL-Parametern
+- [ ] Manuell mit echtem Projekt, dazu Node-Version von Build und Deployment (≥ 22) prüfen
+- [ ] Offen: weitere Router-Funktionen (`nav`, `paths`) statt Pfad-Strings nutzen, optional
+
 ## Reihenfolge ab hier (Stand 06.12.2026)
 
-1. Stufe 1 abschließen (die offenen Punkte oben, vor allem Emulator-Test und manueller Test).
+1. Stufe 1 und 2a abschließen (die offenen Punkte oben, vor allem Emulator-Test und manueller Test).
 2. Rest von A2 (derived, `Collection.svelte`, `rx.store.ts`, `media.store.ts`): Einheitlichkeit, nicht Voraussetzung.
 3. A3 und A4 nur, soweit sie in Stufe 2 ohnehin pro Komponente anfallen (Dispatcher → Callback-Props).
 4. A6: optional, am wenigsten zielführend.
@@ -286,3 +307,13 @@ Pro Komponente:
 - Checks: vitest 130/138 (8 Emulator-Tests), `svelte-check` Liste identisch zur Ausgangslage, `vite build` ok.
 - Browser (In-Memory-Firestore-Fake): Index, Collection (Zeilen, Zähler), Dokument, Config, Settings (Zurück-Link mit `return`, Theme-Umschalter), Header-Icon je Route.
 - Offen für diesen Punkt: Tabulator-Tabelle mit echten Daten (Paginierung, `hasMore`), Bulk-Edit.
+
+### 06.12.2026: Stufe 2a (Router und Runes für Routen-Komponenten)
+
+- Siehe Abschnitt „Stufe 2a“. Abweichung vom Plan: 4 statt 7 Komponenten auf Runes; `Settings`, `FirebaseConfigEditForm`
+  und `Document` brauchen keine reaktiven Routenwerte.
+- `Document` zeigt bei fehlendem Dokument jetzt `path` statt `$params?.wild`; identisch bis auf einen abschließenden Schrägstrich.
+- Die Dependency `svelte-spa-router` bleibt in `apps/song-repo` und `apps/random-spa` (nicht Teil dieser Migration).
+- Korrektur: `Config.svelte` war zunächst keine Runes-Komponente (kein Rune im Code), die Route-Anzeige im Template
+  war dadurch nicht reaktiv. Jetzt `$derived`; im Browser 5 Routenwechsel hintereinander geprüft.
+  Merke: Eine Komponente ist erst Runes-Komponente, wenn sie selbst eine Rune verwendet (`$props`, `$state`, `$derived`, `$effect`).
