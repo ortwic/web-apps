@@ -23,6 +23,7 @@ vi.mock('bytemd', async () => ({
 import MediaBrowser from './MediaBrowser.svelte';
 import MediaBrowserHost from '../../../tests/stubs/MediaBrowserHost.svelte';
 import MarkdownEditor from '../ui/MarkdownEditor.svelte';
+import { renderRune } from '../../../tests/render';
 
 beforeEach(() => {
     document.body.dataset.inserted = '';
@@ -51,7 +52,7 @@ describe('MediaBrowser', () => {
 
 describe('MarkdownEditor image selection', () => {
     it('inserts the selected image path and closes the dialog', async () => {
-        render(MarkdownEditor, { value: 'x', mediaPath: '' });
+        renderRune(MarkdownEditor, { value: 'x', mediaPath: '' });
 
         await fireEvent.click(screen.getByText('insert image'));
         await fireEvent.click(await screen.findByText('cat.png'));
@@ -61,7 +62,7 @@ describe('MarkdownEditor image selection', () => {
     });
 
     it('inserts an empty path when the dialog is closed without selection', async () => {
-        render(MarkdownEditor, { value: 'x' });
+        renderRune(MarkdownEditor, { value: 'x' });
 
         await fireEvent.click(screen.getByText('insert image'));
         await screen.findByText('cat.png');

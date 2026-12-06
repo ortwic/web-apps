@@ -17,7 +17,7 @@
     const url$ = urlSubject.asObservable();
 </script>
 
-<Modal {open} on:close={() => dispatch('close')}>
+<Modal {open} onclose={() => dispatch('close')}>
     <div class="x-grid">
         {#if value}
         <img src="{value}" class="preview" alt="{name}" />
@@ -29,7 +29,9 @@
                 <button class="icon clear" title="Remove" on:click={() => dispatch('remove')}>
                     <i class="bx bx-trash"></i>
                 </button>
-                <span slot="title">Select image from library</span>
+                {#snippet title()}
+                <span>Select image from library</span>
+                {/snippet}
             </Toolbar>
             <textarea title="Image URL" on:keyup={(ev) => confirmed(ev) && dispatch('remove')}>{value}</textarea>
         </span>

@@ -109,12 +109,14 @@
                 <i class="bx bx-{viewMode === 'list' ? 'grid-alt' : 'list-ul'}"></i>
             </button>
         </span>
-        <span slot="title">
+        {#snippet title()}
+        <span>
             <Breadcrumb
                 path={$path}
                 rootLabel="Media"
-                on:navigate={({ detail: path }) => folderClicked(path)} />
+                onnavigate={(path) => folderClicked(path)} />
         </span>
+        {/snippet}
     </Toolbar>
 </header>
 
@@ -140,7 +142,7 @@
 
 <ImagePreview src={preview?.url} name={preview?.name} />
 
-<Modal open={promptVisible} width="12em" on:close={() => promptVisible = false}>
+<Modal open={promptVisible} width="12em" onclose={() => promptVisible = false}>
     <p>
         <label for="folder-prompt">Enter folder name</label>
     </p>

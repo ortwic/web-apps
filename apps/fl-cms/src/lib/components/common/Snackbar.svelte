@@ -1,15 +1,23 @@
 <script lang="ts">
+    import type { Snippet } from 'svelte';
     import { fade } from 'svelte/transition';
     import { messageStack } from '../../stores/notification.store';
 
+    interface Props {
+        message?: Snippet;
+    }
+
+    let { message }: Props = $props();
+
     const { messages$ } = messageStack;
 </script>
+
 
 <section>
     {#each $messages$ as item}
         <div class="message {item.type}" in:fade={{ duration: 200 }} out:fade={{ duration: 200 }}>
             {item.message}
-            <slot name="message"></slot>
+            {@render message?.()}
         </div>
     {/each}
 </section>

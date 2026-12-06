@@ -1,18 +1,22 @@
 <script lang="ts">
-    import { createEventDispatcher } from 'svelte';
+    import type { Snippet } from 'svelte';
 
-    export let open = false;
-    export let width = "auto";
-    export let height = "";
-    export let closable = true;
+    interface Props {
+        open?: boolean;
+        width?: string;
+        height?: string;
+        closable?: boolean;
+        onclose?: () => void;
+        children?: Snippet;
+    }
 
-    const dispatcher = createEventDispatcher();
+    let { open = false, width = "auto", height = "", closable = true, onclose, children }: Props = $props();
 
-    let modal: HTMLDialogElement;
+    let modal = $state<HTMLDialogElement>();
 
     function closeModal() {
         if (closable) {
-            dispatcher('close');
+            onclose?.();
         }
     }
 
@@ -22,27 +26,30 @@
         }
     }
 
-    $: if (open) {
-        modal?.showModal();
-    } else {
-        modal?.close();
-    }
+    $effect(() => {
+        if (open) {
+            modal?.showModal();
+        } else {
+            modal?.close();
+        }
+    });
 </script>
 
-<!-- svelte-ignore a11y-no-noninteractive-element-interactions -->
-<dialog bind:this={modal} style:width={width} style:height={height} on:click={closeModal} on:keydown={handleEscapeKey}>
+
+<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+<dialog bind:this={modal} style:width={width} style:height={height} onclick={closeModal} onkeydown={handleEscapeKey}>
     {#if open}
     {#if closable}
     <div class="header x-flex-full">
-        <button class="clear" on:click={closeModal}>
+        <button class="clear" onclick={closeModal}>
             <i class="bx bx-x clear"></i>
         </button>
     </div>
     {/if}
-    <!-- svelte-ignore a11y-click-events-have-key-events -->
-    <!-- svelte-ignore a11y-no-static-element-interactions -->
-    <div class="content" on:click={(ev) => ev.stopImmediatePropagation()}>
-        <slot />
+    <!-- svelte-ignore a11y_click_events_have_key_events -->
+    <!-- svelte-ignore a11y_no_static_element_interactions -->
+    <div class="content" onclick={(ev) => ev.stopImmediatePropagation()}>
+        {@render children?.()}
     </div>
     {/if}
 </dialog>

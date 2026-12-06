@@ -45,25 +45,27 @@
 </script>
 
 <Expand {open}>
-    <span slot="header" class="x-flex-full">
+    {#snippet header()}
+    <span class="x-flex-full">
         <span class="clear small emphasis">{title || type}</span>
         <div class="commands">
             <slot name="commands"></slot>
         </div>
     </span>
+    {/snippet}
     <div class="section">
         {#if typeof value === 'string' && isMarkdown(property)}
         <MarkdownEditor {value} placeholder={type} disabled="{disabled || property.editable === false}"
-            on:changed={({ detail }) => changed(detail)} />
+            onchanged={(detail) => changed(detail)} />
         {:else if typeof value === 'string' && isUrlProperty(property)}
         <Input type="url" {value} placeholder={type} disabled="{disabled || property.editable === false}" 
-            on:changed={({ detail }) => changed(detail)} />
+            onchanged={(detail) => changed(detail)} />
         {:else if typeof value === 'string' && isFileType(property, 'image')}
         <ImageSelect {value} alt={type} storage={property.storage} disabled="{disabled || property.editable === false}" 
             on:changed={({ detail }) => changed(detail)} />
         {:else if typeof value === 'string'}
         <Input type="text" {value} placeholder={type} disabled="{disabled || property.editable === false}" 
-            on:changed={({ detail }) => changed(detail)} multiline={property?.dataType === 'string' ? property.multiline : false}/>
+            onchanged={(detail) => changed(detail)} multiline={property?.dataType === 'string' ? property.multiline : false}/>
         {:else if Array.isArray(value)}
         <SectionCards {property} items={value} 
             on:changed={({ detail }) => changed(detail.data, detail.merge)}/>
@@ -72,13 +74,13 @@
             on:update={({ detail }) => changed(detail.data, detail.merge)}/>
         {:else}
         <Expand>
-            <span slot="header" class="emphasis" title="Not implemented">
+            {#snippet header()}<span class="emphasis" title="Not implemented">
                 Missing '{property?.dataType}' for {typeof value} type
-            </span>
-            <CodeEditor {value} on:changed={({ detail }) => changed(detail, false)} />
+            </span>{/snippet}
+            <CodeEditor {value} onchanged={(detail) => changed(detail, false)} />
         </Expand>
         <Expand open={false}>
-            <span slot="header" class="emphasis">Details of '{property?.dataType}'</span>
+            {#snippet header()}<span class="emphasis">Details of '{property?.dataType}'</span>{/snippet}
             <CodeEditor value={property} />
         </Expand>
         {/if}

@@ -1,20 +1,24 @@
 <script lang='ts'>
-  import { createEventDispatcher, onDestroy } from "svelte";
+  import type { Snippet } from "svelte";
   import { fade } from "svelte/transition";
 
-  const dispatch = createEventDispatcher()
+  interface Props {
+    width?: string | number;
+    onhide?: () => void;
+    children?: Snippet;
+  }
 
-  export let width: string | number = "auto";
-  let menu: HTMLDivElement;
-  let clientX = 0, clientY = 0;
-  let left: string | number, top: string | number, offsetWidth: number, offsetHeight: number;
-  let visible = false;
-    
-  onDestroy(() => {
-    document.removeEventListener('click', clickOutside, true);
+  let { width = "auto", onhide, children }: Props = $props();
+
+  let menu = $state<HTMLDivElement>();
+  let clientX = $state(0), clientY = $state(0);
+  let offsetWidth = $state(0), offsetHeight = $state(0);
+  let visible = $state(false);
+
+  $effect(() => {
+    document.addEventListener('click', clickOutside, true);
+    return () => document.removeEventListener('click', clickOutside, true);
   });
-
-  document.addEventListener('click', clickOutside, true);
 
   export const showPopupMenu = (e: { clientX: number, clientY: number }) => {
     clientX = e.clientX;
@@ -24,31 +28,32 @@
 
   const withinBounds = (cur: number, max: number) => Math.max(0, Math.min(cur, max));
 
-  $: overflowY = clientY + offsetHeight > window.innerHeight;
-  $: maxHeight = window.innerHeight - offsetHeight;
-  $: top = `${withinBounds(overflowY ? clientY - offsetHeight : clientY, maxHeight)}px`;
+  const overflowY = $derived(clientY + offsetHeight > window.innerHeight);
+  const maxHeight = $derived(window.innerHeight - offsetHeight);
+  const top = $derived(`${withinBounds(overflowY ? clientY - offsetHeight : clientY, maxHeight)}px`);
 
-  $: overflowX = clientX + offsetWidth > window.innerWidth;
-  $: maxWidth = window.innerWidth - offsetWidth;
-  $: left = `${withinBounds(overflowX ? clientX - offsetWidth : clientX, maxWidth)}px`;
+  const overflowX = $derived(clientX + offsetWidth > window.innerWidth);
+  const maxWidth = $derived(window.innerWidth - offsetWidth);
+  const left = $derived(`${withinBounds(overflowX ? clientX - offsetWidth : clientX, maxWidth)}px`);
 
   function clickOutside({ target }: { target: any }) {
-    if (!menu.contains(target)) {
+    if (!menu?.contains(target)) {
       hide();
     }
   }
 
   function hide() {
     visible = false;
-    dispatch('hide');
+    onhide?.();
   }
 </script>
 
+<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
 <div class="container" aria-hidden="{!visible}" bind:this={menu} style:left style:top style:width
-    bind:offsetWidth bind:offsetHeight on:click={hide}>
+    bind:offsetWidth bind:offsetHeight onclick={hide}>
     {#if visible}
     <div class='popup-menu' in:fade={{ duration: 200 }} out:fade={{ duration: 200 }}>
-      <slot></slot>
+      {@render children?.()}
     </div>
     {/if}
 </div>

@@ -65,7 +65,9 @@
                 />
                 {:else if prop.dataType === 'map'}
                 <Expand>
-                    <span slot="header" class="emphasis no-wrap center">{prop.name ?? field}</span>
+                    {#snippet header()}
+                    <span class="emphasis no-wrap center">{prop.name ?? field}</span>
+                    {/snippet}
                     <div class="input">
                         <svelte:self
                             document={document[field]}
@@ -80,7 +82,7 @@
                         value={document[field] ?? ''}
                         {disabled}
                         placeholder={prop.name}
-                        on:changed={({ detail }) => update(detail, field)}
+                        onchanged={(detail) => update(detail, field)}
                     />
                 {:else}
                     <div class="grid">
@@ -99,13 +101,13 @@
                                 value={document[field] ?? ''}
                                 disabled={disabled || prop.editable === false}
                                 options={prop.enumValues}
-                                on:changed={({ detail }) => update(detail, field)}
+                                onchanged={(detail) => update(detail, field)}
                             />
                         {:else if isArrayProperty(prop, 'string')}
                             {#key document[field]}
                                 <TagEditor
                                     labels={document[field] ?? []}
-                                    on:change={({ detail }) => update(detail, field)}
+                                    onchange={(detail) => update(detail, field)}
                                 />
                             {/key}
                         {:else if isArrayProperty(prop) || isBlockSetProperty(prop)}
@@ -128,7 +130,7 @@
                                 id={field}
                                 value={document[field]}
                                 disabled={disabled || prop.editable === false}
-                                on:changed={({ detail }) => update(detail, field)}
+                                onchanged={(detail) => update(detail, field)}
                             />
                         {:else if prop.dataType === 'string'}
                             <Input
@@ -136,7 +138,7 @@
                                 id={field}
                                 disabled={disabled || prop.editable === false}
                                 value={document[field] ?? ''}
-                                on:changed={({ detail }) => update(detail, field)}
+                                onchanged={(detail) => update(detail, field)}
                             />
                         {:else if prop.dataType === 'number'}
                             <Input
@@ -144,7 +146,7 @@
                                 id={field}
                                 disabled={disabled || prop.editable === false}
                                 value={document[field] ?? ''}
-                                on:changed={({ detail }) => update(detail, field)}
+                                onchanged={(detail) => update(detail, field)}
                             />
                         {:else if prop.dataType === 'date'}
                             <Input
@@ -152,14 +154,14 @@
                                 id={field}
                                 disabled={disabled || prop.editable === false || !!prop.autoValue}
                                 value={isoToLocal(field)}
-                                on:changed={({ detail }) => update(detail, field)}
+                                onchanged={(detail) => update(detail, field)}
                             />
                         {:else}
                             <Expand>
-                                <span slot="header" class="emphasis no-wrap center">{prop.name ?? field}</span>
+                                {#snippet header()}<span class="emphasis no-wrap center">{prop.name ?? field}</span>{/snippet}
                                 <CodeEditor
                                     value={document[field]}
-                                    on:changed={({ detail }) => update(detail, field)}
+                                    onchanged={(detail) => update(detail, field)}
                                 />
                             </Expand>
                         {/if}

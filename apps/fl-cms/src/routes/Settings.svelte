@@ -34,7 +34,7 @@
         {#if $currentClientUser$}
         <Logout user={$currentClientUser$} />
         {:else}
-        <Login on:login={() => push(returnUrl())} />
+        <Login onlogin={() => push(returnUrl())} />
         {/if}
         <button on:click={() => push('/')} disabled={!$appAdapter$.validConfig}>
             <i class="bx bxs-grid"></i> Index
@@ -48,9 +48,9 @@
     </p>
     <p>
         <Expand>
-            <span slot="header" class="x-flex-full emphasis">
+            {#snippet header()}<span class="x-flex-full emphasis">
                 <h3>Project settings</h3>
-            </span>
+            </span>{/snippet}
             <div class="content">
                 <div class="grid">
                     <span>Current project</span>
@@ -63,9 +63,9 @@
     </p>
     <p>
         <Expand open={false}>
-            <span slot="header" class="x-flex-full emphasis">
+            {#snippet header()}<span class="x-flex-full emphasis">
                 <h3>About</h3>
-            </span>
+            </span>{/snippet}
             <div class="content">
                 <p>
                     <img src="icon.svg" alt="logo" style:width="16px"> {APP_TITLE} is designed as a lightweight and simplified alternative inspired by 
@@ -113,9 +113,9 @@
     </p>
     <p>
         <Expand>
-            <span slot="header" class="x-flex-full emphasis">
+            {#snippet header()}<span class="x-flex-full emphasis">
                 <h3>Your Support</h3>
-            </span>
+            </span>{/snippet}
             <div class="content" style="display: grid; grid-template-columns: 1fr auto; gap: 1em">
                 <span>
                     <p>
@@ -152,7 +152,7 @@
     </p>
 </section>
 
-<TermsOfUseDialog open={disabled} on:accept={() => disabled = false} />
+<TermsOfUseDialog open={disabled} onaccept={() => disabled = false} />
 
 <style lang="scss">
     h3 {

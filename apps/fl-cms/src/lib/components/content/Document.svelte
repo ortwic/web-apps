@@ -35,9 +35,11 @@
 <header>
     <Toolbar showNav={true}>
         <slot name="commands"></slot>
-        <span slot="title">
-            <Breadcrumb {path} {rootPath} on:navigate={({ detail: path }) => push(`/${path}`)} />
+        {#snippet title()}
+        <span>
+            <Breadcrumb {path} {rootPath} onnavigate={(path) => push(`/${path}`)} />
         </span>
+        {/snippet}
     </Toolbar>
 </header>
 

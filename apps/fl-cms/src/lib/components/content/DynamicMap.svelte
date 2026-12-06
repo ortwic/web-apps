@@ -103,12 +103,14 @@
 </script>
 
 <Expand>
-    <span slot="header" class="x-flex-full">
+    {#snippet header()}
+    <span class="x-flex-full">
         <span class="emphasis no-wrap center">{title}</span>
         <button bind:this={addElementButton} class="icon clear" {disabled} title="Add element">
             <i class="bx bx-plus"></i>
         </button>
     </span>
+    {/snippet}
     <div class="input">
         <div use:createTable={{
             idField: KEY_NAME,

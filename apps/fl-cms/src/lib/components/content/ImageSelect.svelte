@@ -56,7 +56,7 @@
 <span>
     {#if value}
     <img src={value} {alt} class="preview" />
-    <Input type="url" {value} placeholder={alt} on:changed={({ detail }) => update(detail)}/>
+    <Input type="url" {value} placeholder={alt} onchanged={(detail) => update(detail)}/>
     {:else}
     <span>None</span>
     {/if}

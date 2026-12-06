@@ -317,3 +317,23 @@ Pro Komponente:
 - Korrektur: `Config.svelte` war zunächst keine Runes-Komponente (kein Rune im Code), die Route-Anzeige im Template
   war dadurch nicht reaktiv. Jetzt `$derived`; im Browser 5 Routenwechsel hintereinander geprüft.
   Merke: Eine Komponente ist erst Runes-Komponente, wenn sie selbst eine Rune verwendet (`$props`, `$state`, `$derived`, `$effect`).
+
+### 06.12.2026: Stufe 2, Teil 1: `ui/*` (ohne Tabulator) und `common/*` auf Runes
+
+- Umgestellt: `Breadcrumb`, `CodeEditor` (`generics="T"`), `DropZone`, `Expand` (`open` als `$bindable`), `Input`, `Loading`,
+  `MarkdownEditor`, `Modal`, `PopupMenu`, `Select`, `TagEditor`, `Toolbar`, `Login`, `Logout`, `Snackbar`, `TermsOfUseDialog`.
+- Events → Callback-Props (`onchanged`, `onchange` bei `TagEditor`, `onnavigate`, `onclose`, `ondrop`, `onerror`, `onlogin`,
+  `onaccept`, `onhide`, `onopen`); alle Aufrufer im selben Commit angepasst. Slots → Snippets (`children`, `title`, `header`,
+  `message`); Aufrufer verwenden `{#snippet title()}` / `{#snippet header()}` (sonst meldet svelte-check `$$slot_def is of type unknown`).
+- `MarkdownEditor` nutzt `on:change` von `bytemd` und `on:select`/`on:close` von `ImageDialog` weiter, bis `ImageDialog` umgestellt ist.
+- Verhaltensänderung (Fehlerbehebung): `Input` markierte „dirty“ („Press enter to save“) nie, weil `$: original = value`
+  bei jedem Tippen überschrieb (per Test gegen den Legacy-Stand belegt). Jetzt: `draft` (Anzeige) gegen `committed`.
+- Bekannt, unverändert: Der Schließen-Button in `Modal` löst `onclose` doppelt aus (Klick bubbelt zum `dialog`).
+  Im Browser zusätzlich zwei identische `.popup-menu` in der Collection-Ansicht, auch vor dieser Änderung.
+- Neu: `src/tests/render.ts` (`renderRune`, weil die installierten Typen von `@testing-library/svelte` 5.2.0 nur Legacy-Klassen kennen),
+  `ui/Input.spec.ts`, `ui/ui.component.spec.ts`.
+- Checks: vitest ohne Emulator-Tests 144/144, `svelte-check` 17 Fehler wie zuvor, `vite build` ok.
+  Browser (In-Memory-Fake): alle Routen unverändert, Breadcrumb-Navigation, Expand (Dokument, Settings), Modal (Öffnen/Escape),
+  PopupMenu (Öffnen/Klick außerhalb), CodeEditor in Config.
+- Nicht im Browser geprüft: Eingabe in `Input` (Dokument ist ohne Login deaktiviert), `DropZone`, `TagEditor`, `TermsOfUseDialog`, Login.
+- Das Tabulator-Paket ist laut Ortwin irrelevant und wird nicht migriert.

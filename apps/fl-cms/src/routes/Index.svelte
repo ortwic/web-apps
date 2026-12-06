@@ -107,14 +107,14 @@
                 placeholder="New collection"
             />
             <br/>
-            <button disabled={disabled || !pathInput?.value} class="clear" on:click={add}>
+            <button title="Add new" disabled={disabled || !pathInput?.value} class="clear" on:click={add}>
                 <i class="bx bx-plus"></i>
             </button>
         </div>
     </div>
 </section>
 
-<Modal open={showSelectCollection} width="14em" on:close={() => (showSelectCollection = false)}>
+<Modal open={showSelectCollection} width="14em" onclose={() => (showSelectCollection = false)}>
     {#if showSelectCollection}
     <SelectCollection item={currentSubScheme} path={currentSubSchemePath} />
     {/if}

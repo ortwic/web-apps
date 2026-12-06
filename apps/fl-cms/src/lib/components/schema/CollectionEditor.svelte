@@ -76,21 +76,23 @@
             <i class="bx bxs-magic-wand"></i>
         </button>
         <slot name="commands"></slot>
-        <span slot="title">
-            <Breadcrumb path={item.path} rootPath="/config" on:navigate={({ detail: path }) => push(`/${path}`)} />
+        {#snippet title()}
+        <span>
+            <Breadcrumb path={item.path} rootPath="/config" onnavigate={(path) => push(`/${path}`)} />
         </span>
+        {/snippet}
     </Toolbar>
 </header>
 
 <div class="input">
     <CodeEditor value={properties} {schema}
-        on:changed={({ detail }) => setProperties(detail)} 
-        on:error={({ detail }) => validationMessages = [detail]} />
+        onchanged={(detail) => setProperties(detail)} 
+        onerror={(detail) => validationMessages = [detail]} />
 </div>
 
 <div class="validation">
     <Expand open={!!validationMessages.length}>
-        <span slot="header" class="emphasis">Validation output</span>
+        {#snippet header()}<span class="emphasis">Validation output</span>{/snippet}
         <textarea readonly>{validationMessages.join('\n')}</textarea>
     </Expand>
 </div>

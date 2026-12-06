@@ -73,14 +73,14 @@
     }
 </script>
 
-<DropZone on:drop={({ detail: d }) => showValidationDialog(d.data, d.file)} accept={ACCEPTED_FORMATS}>
+<DropZone ondrop={(d) => showValidationDialog(d.data, d.file)} accept={ACCEPTED_FORMATS}>
     <slot></slot>
 </DropZone>
 
-<Modal {open} width="100%" on:close={close}>
+<Modal {open} width="100%" onclose={close}>
     {#if importData}
     <Toolbar>
-        <span slot="title">Import</span>
+        {#snippet title()}<span>Import</span>{/snippet}
         {#if errorMessage}
         <span>{errorMessage}</span>
         {:else}
@@ -99,7 +99,7 @@
         {/each}
     {/if}
     <div class="input">
-        <CodeEditor value={importData} on:error={({ detail }) => errorMessage = detail} />
+        <CodeEditor value={importData} onerror={(detail) => errorMessage = detail} />
     </div>
     {/if}
 </Modal>

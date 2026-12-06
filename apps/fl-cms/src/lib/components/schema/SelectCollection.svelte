@@ -27,7 +27,9 @@
 </script>
 
 <Toolbar>
-    <span slot="title" class="no-wrap">{path}</span>
+    {#snippet title()}
+    <span class="no-wrap">{path}</span>
+    {/snippet}
 </Toolbar>
 <ul>
     {#each $navigation$ as nav}
@@ -39,7 +41,7 @@
         <a role="button" on:click|preventDefault={() => lastSelectedId = nav.id} class="pointer">
             {nav.id}
         </a>
-        <Modal open={lastSelectedId === nav.id} width="{nav.path.length + 4}em" on:close={() => (lastSelectedId = '')}>
+        <Modal open={lastSelectedId === nav.id} width="{nav.path.length + 4}em" onclose={() => (lastSelectedId = '')}>
             {#if lastSelectedId === nav.id}
             <svelte:self {item} path={nav.path} />
             {/if}

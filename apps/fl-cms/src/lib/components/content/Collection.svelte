@@ -193,9 +193,11 @@
         <button title="Settings" class="icon clear" on:click={(ev) => moreMenu.showPopupMenu(ev)}>
             <i class="bx bx-dots-vertical"></i>
         </button>
-        <span slot="title">
-            <Breadcrumb path={$documentStore$.path ?? ''} rootPath="/page" on:navigate={({ detail: path }) => push(`/${path}`)} />
+        {#snippet title()}
+        <span>
+            <Breadcrumb path={$documentStore$.path ?? ''} rootPath="/page" onnavigate={(path) => push(`/${path}`)} />
         </span>
+        {/snippet}
         <span class="no-wrap">
             Σ {$documents$?.length ?? ''}/{$totalCount$ ?? ''}
         </span>
@@ -227,7 +229,7 @@
     </section>
 </Loading>
 
-<Modal open={showAddEntry} width="0" on:close={() => showAddEntry = false}>
+<Modal open={showAddEntry} width="0" onclose={() => showAddEntry = false}>
     <p>Enter unique id for {schema?.name}</p>
     <input id="entry-id" type="text" required placeholder="documentId" pattern="\w+"
         bind:value={newEntryId} on:keydown={(e) => e.key === 'Enter' && addEntry(schema)} />
