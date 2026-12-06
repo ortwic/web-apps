@@ -15,8 +15,8 @@
     export let storeUrl = false;
     export let debounceInMs = 500;
 
-    let imageSelect: ImageSelectDialog;
     let showImageSelector = false;
+    let resolveSelection: ((path: string) => void) | undefined;
 
     const dispatch = createEventDispatcher<{ changed: string }>();
 	const handleChange = debounce((value) => dispatch("changed", value), debounceInMs);
@@ -31,15 +31,14 @@
         showImageSelector = true;
 
         return new Promise<string>((resolve) => {
-            imageSelect.$on('select', ({ detail: item }) => {
-                showImageSelector = false;
-                resolve(storeUrl ? item.url : item.path);
-            });
-            imageSelect.$on('close', () => {
-                showImageSelector = false;
-                resolve('');
-            });
+            resolveSelection = resolve;
         });
+    }
+
+    function finishSelection(path: string) {
+        showImageSelector = false;
+        resolveSelection?.(path);
+        resolveSelection = undefined;
     }
 </script>
 
@@ -52,5 +51,7 @@
     plugins={editorPlugins} 
     on:change={({ detail }) => handleChange(detail['value'])}/>
 
-<ImageSelectDialog bind:this={imageSelect} open={showImageSelector} path={mediaPath} />
+<ImageSelectDialog open={showImageSelector} path={mediaPath}
+    on:select={({ detail: item }) => finishSelection(storeUrl ? item.url : item.path)}
+    on:close={() => finishSelection('')} />
 {/if}

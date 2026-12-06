@@ -24,7 +24,7 @@
   },
   "devDependencies": {
     "@sveltejs/package": "^2.0.0",
-    "@sveltejs/vite-plugin-svelte": "^3.1.1",
+    "@sveltejs/vite-plugin-svelte": "^4.0.0",
     "@testing-library/jest-dom": "^6.4.6",
     "@testing-library/svelte": "^5.2.0",
     "@testing-library/user-event": "^14.4.3",
@@ -34,8 +34,8 @@
     "jsdom": "^22.1.0",
     "luxon": "^3.4.4",
     "rxjs": "^7.8.1",
-    "svelte": "^4.2.18",
-    "svelte-check": "^3.8.4",
+    "svelte": "^5.0.0",
+    "svelte-check": "^4.0.0",
     "tabulator-tables": "^6.5.1",
     "tslib": "^2.6.3",
     "typescript": "^5.2.2",
@@ -45,7 +45,7 @@
   "peerDependencies": {
     "luxon": "^3.4.4",
     "rxjs": "^7.8.1",
-    "svelte": "^4.2.18",
+    "svelte": "^5.0.0",
     "tabulator-tables": "^6.3.1"
   }
 }

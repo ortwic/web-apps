@@ -14,6 +14,7 @@
     import MediaGrid from "./MediaGrid.svelte";
 
     $: disabled = !$currentClientUser$;
+    $: items = $items$;
 
     export let path = of('');
 
@@ -121,14 +122,14 @@
     <Loading {isLoading} title={$path}>
         {#if viewMode === 'list'}
             <MediaList
-                items={$items$}
+                {items}
                 on:folderClick={({ detail }) => folderClicked(detail)}
                 on:fileClick={({ detail }) => fileClicked(detail)}
                 on:previewClick={({ detail }) => previewClicked(detail)}
                 on:deleteClick={({ detail }) => deleteClicked(detail)} />
         {:else}
             <MediaGrid
-                items={$items$}
+                {items}
                 on:folderClick={({ detail }) => folderClicked(detail)}
                 on:fileClick={({ detail }) => fileClicked(detail)}
                 on:previewClick={({ detail }) => previewClicked(detail)}

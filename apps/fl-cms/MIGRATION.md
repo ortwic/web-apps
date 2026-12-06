@@ -1,7 +1,7 @@
 # FL CMS: Migration Svelte 4 → 5 (Arbeitsanweisung für den Agenten)
 
 Geltungsbereich: `apps/fl-cms` und `packages/svelte-tabulator` im Monorepo `ortwic/web-apps`.
-Geprüft am Commit `11c45fa` (10.07.2026), am 01.12.2026.
+Geprüft am Commit `11c45fa` (10.07.2026), am 01.12.2026; Stand und Haken aktualisiert am 06.12.2026.
 
 ## Regeln
 
@@ -23,22 +23,25 @@ Geprüft am Commit `11c45fa` (10.07.2026), am 01.12.2026.
     pnpm vite build
     pnpm check
 
-Gemessene Ausgangslage (ohne Emulator): 88 von 96 Tests grün, 8 Fehlschläge in
-`schema.service.test.ts`; `svelte-check` 16 Fehler; `vite build` erfolgreich.
+Gemessene Ausgangslage (ohne Emulator, 06.12.2026): 130 von 138 Tests grün, 8 Fehlschläge in
+`schema.service.test.ts`; `svelte-check` 17 Fehler (alle schon vor der Migration vorhanden); `vite build` erfolgreich.
+Mit Emulator (`pnpm test:once`): grün (Ortwin, 06.12.2026, auf Svelte 4).
+`packages/svelte-tabulator`: `pnpm check` 7 Fehler (fehlendes `$lib/stores/table-view.store.js`, implizite `any`), unabhängig von Svelte 5.
 
 ## Stufe 0: Sicherheitsnetz
 
-Vorhanden sind 7 Testdateien in fl-cms, keine davon testet eine `.svelte`-Komponente.
-Vor Stufe 2 Verhaltenstests ins Repo aufnehmen (Playwright mit Firebase-Emulator oder
+Komponententests (Vitest + `@testing-library/svelte`) gibt es bisher nur für `MediaBrowser` und
+`MarkdownEditor` (`media.component.spec.ts`; Stubs in `src/tests/stubs`).
+Vor Stufe 2 weitere Verhaltenstests ins Repo aufnehmen (Playwright mit Firebase-Emulator oder
 @testing-library/svelte):
 
-- [ ] Ausgangswerte mit Emulator messen und hier eintragen
+- [x] Ausgangswerte (siehe oben)
 - [ ] `Collection.svelte`: Zelle bearbeiten, Bulk-Edit (laut Ortwin unzuverlässig,
       nicht im Rahmen der Migration umbauen), Nachladen großer Collections
-- [ ] `MediaBrowser.svelte`: Liste erscheint nach dem Laden
-- [ ] `MarkdownEditor.svelte`: Bild auswählen und Dialog schließen
+- [x] `MediaBrowser.svelte`: Liste erscheint nach dem Laden
+- [x] `MarkdownEditor.svelte`: Bild auswählen und Dialog schließen
 - [ ] `Modal.svelte`, `PopupMenu.svelte`, `Input.svelte`
-- [ ] `Table.svelte`: Daten-Updates, Wechsel Hoch-/Querformat
+- [ ] `createTable` (Action) in `Collection.svelte` / `DynamicMap.svelte`: Daten-Updates, Wechsel Hoch-/Querformat
 
 ## Stufe A: Vorbereitung (noch auf Svelte 4)
 
@@ -47,9 +50,9 @@ Zeilennummern beziehen sich auf Commit `11c45fa`.
 
 ### A1 Brüche beim Upgrade (unter Svelte 4 geprüft: Build, Checks, Verhaltensvergleich)
 
-- [ ] `MarkdownEditor.svelte`: `$on` → `on:select` / `on:close`
-- [ ] `MediaBrowser.svelte`: `$: items = $items$;` und `{items}` verwenden
-- [ ] `db/document.service.ts`: `Invalidator<T[]>` → `() => void`
+- [x] `MarkdownEditor.svelte`: `$on` → `on:select` / `on:close` (Commit b968ada)
+- [x] `MediaBrowser.svelte`: `$: items = $items$;` und `{items}` verwenden (Commit b968ada)
+- [x] `db/document.service.ts`: `Invalidator<T[]>` entfernt (durch A2 erledigt)
 
 ### A2 Svelte Stores → RxJS
 
@@ -83,16 +86,17 @@ Regeln:
 - `subscribe` liefert eine `Subscription` (`.unsubscribe()`), keine Funktion.
 - `$name$` im Markup funktioniert weiter; der erste Wert kann `undefined` sein.
 
-Reihenfolge, ein Commit pro Punkt (Konsumenten jeweils mit umstellen):
+Reihenfolge, ein Commit pro Punkt (Konsumenten jeweils mit umstellen).
+Die Punkte nach `firestore.helper.ts` sind für das Upgrade NICHT nötig (Legacy-Modus unterstützt Svelte Stores);
+sie folgen nach Stufe 1 (siehe „Reihenfolge ab hier“):
 
 - [x] `settings.store.ts` samt `settings.store.spec.ts` und `App.svelte` (Patch `fl-cms-a2-rxjs-settings-app.patch`; Fabrik `createSettingsStore()`, `restore()` statt `settingsStore.set(...)`)
 - [x] `app.store.ts`: `currentClientUser$`, `appAdapter$` (`shareReplay`); `appStore` bleibt vorläufig als Brücke (`toStore`) bis `currentStorage`/`currentFirestore` umgestellt sind
 - [x] `storage.service.ts`: `currentStorage` → `currentStorage$`; `file-url.action.ts`, `column.helper.ts`
       (`get` auf `currentStorage`); Konsumenten `MarkdownEditor`, `MediaBrowser`, `ImageSelect` (Patch `fl-cms-a2-punkt3-currentstorage-rxjs.patch`)
 - [x] `notification.store.ts` (`exists` abonniert heute ohne Abmeldung); Konsument `Snackbar.svelte` (Patch `fl-cms-a2-notification-store-rxjs.patch`)
-- [ ] `document.service.ts`, `schema.service.ts`, `firestore.helper.ts` samt
-      `schema.service.test.ts` (Emulator nötig); `Index`, `CollectionEditor`, `Page`, `Config`
-      — umgesetzt (05.12., siehe Protokoll); Haken erst nach `pnpm test:once` mit Emulator
+- [x] `document.service.ts`, `schema.service.ts`, `firestore.helper.ts` samt
+      `schema.service.test.ts`; `Index`, `CollectionEditor`, `Page`, `Config` (Emulator-Test grün, Ortwin 06.12.)
 - [ ] Komponenten ohne `derived`: `Page`, `SelectCollection`, `Header`, `Settings`,
       `FirebaseConfigEditForm`, `Index` (reine Anzeigewerte dürfen `$:` sein)
 - [ ] `Collection.svelte`: `toStore` entfernen, Observables mit `shareReplay`
@@ -119,15 +123,14 @@ Komponente und ALLE Aufrufer im selben Commit. DOM-Events (`on:click`) bleiben.
       (die letzten drei rufen sich gegenseitig auf: zusammen umstellen), `CollectionImport`
 - [ ] common: `Login`, `TermsOfUseDialog`
 
-### A5 Table-Komponente (übernimmt Ortwin)
+### A5 Table-Komponente (erledigt von Ortwin)
 
-- [ ] `Table.svelte` durch die Action aus `ortwic/song-repo`, Branch `develop`, ersetzen.
-      Auf Svelte 4 `table.action.ts` direkt nutzen: der Wrapper `table.svelte.ts` verwendet
-      `$state` (nur Svelte 5). App-spezifische Importe (`store/...`) entkoppeln.
-- Die Action erwartet `data$: Observable` (siehe A2, `Collection.svelte`).
-- Lücken der Action (Stand `c6397d4`): `SelectRowModule` nicht registriert; kein `addData`
-  für angehängte Zeilen; kein Suchfeld im Hochformat; kein `groupContextMenu`; kein
-  Schalter `enableResponsiveLayoutSupport`
+- [x] `Table.svelte` ist entfallen; `Collection.svelte` und `DynamicMap.svelte` nutzen `createTable` (Action) aus
+      `@web-apps/svelte-tabulator`. Die Action erwartet `data$: Observable`.
+- [ ] Offene Lücken der Action gegenüber dem alten Stand (Stand `c6397d4`, nicht neu verifiziert): kein `addData` für
+      angehängte Zeilen (`addData` wird in `table.action.ts` inzwischen aufgerufen), kein Suchfeld im Hochformat,
+      kein `groupContextMenu`, kein Schalter `enableResponsiveLayoutSupport`. Vor Stufe 2 prüfen.
+- [ ] `svelte-tabulator`: `media.store.ts` (Svelte Store) und das fehlende `table-view.store.ts` (siehe `pnpm check`)
 
 ### A6 Direktiven und DOM-Zugriffe (optional)
 
@@ -139,21 +142,33 @@ Komponente und ALLE Aufrufer im selben Commit. DOM-Events (`on:click`) bleiben.
 - [ ] `MediaBrowser`, `TagEditor`: `tick()` + `focus()` → Fokus-Action (Zeitpunkt testen)
 - [ ] `on:...|preventDefault` → `event.preventDefault()` im Handler (23 Stellen)
 
-## Stufe 1: Svelte 5, Syntax bleibt (Legacy-Modus) — im Patch umgesetzt
+## Stufe 1: Svelte 5, Syntax bleibt (Legacy-Modus)
 
-Nach Stufe A muss der Patch neu aufgebaut werden, er überschneidet sich mit A1, A2 und A4.
+Umgesetzt am 06.12.2026 auf dem Branch (Commit „upgrade to svelte 5 in legacy mode“).
 
-- [x] Abhängigkeiten: `svelte ^5`, `vite-plugin-svelte ^4`, `svelte-check ^4`, `svelte-i18n ^4`
+- [x] Abhängigkeiten: `svelte ^5` (aufgelöst 5.60.2), `vite-plugin-svelte ^4`, `svelte-check ^4`, `svelte-i18n ^4`
+      in `apps/fl-cms` und `packages/svelte-tabulator`; `pnpm-lock.yaml` aktualisiert
 - [x] `main.ts` (App und Tabulator-Demo): `mount()`
-- [x] `MarkdownEditor.svelte`: `$on` ersetzt
-- [x] `document.service.ts`: Typ `Invalidator` entfernt
-- [x] `MediaBrowser.svelte`: Store wird im Script gelesen (sonst endloser Ladekreis)
-- [x] `Table.svelte`: `setData` ignoriert die zerstörte Instanz (entfällt nach A5)
+- [x] `vitest.config.ts`: `resolve.conditions: ['browser']` (sonst `lifecycle_function_unavailable`, Svelte 5 lädt den Server-Build)
+- [x] `$on` in `MarkdownEditor` und Items-Lesen in `MediaBrowser` (A1)
+- [x] Checks: vitest 130/138 (nur die 8 Emulator-Tests), `svelte-check` 17 Fehler (Liste identisch zu Svelte 4), `vite build` ok
+- [x] Browser (Svelte 5, In-Memory-Firestore-Fake): Index, Unter-Collection-Dialog, Collection, Dokument, Config,
+      fehlende Config, Live-Update liefern denselben Text wie unter Svelte 4; keine Seitenfehler
+- [ ] `pnpm test:once` mit Emulator auf Svelte 5
 - [ ] Manuell mit echtem Firebase-Projekt: Login, Tabelle, Dokument-Editor, Schema-Editor,
       Medien (Upload, Löschen, Ordner), alle Routen
-- [ ] `pnpm test:once` mit Emulator
 - [ ] `svelte-spa-router` 3.3.0 erzeugt eine Build-Warnung (fehlende `exports`-Bedingung);
       Update separat prüfen
+- [ ] `svelte-collapse` (`Expand.svelte`) ist ein Svelte-4-Paket ohne Typen; unter Svelte 5 im Browser prüfen
+- Nicht getestet unter Svelte 5: Tabulator-Tabelle (`createTable`) und Bulk-Edit im Browser
+
+## Reihenfolge ab hier (Stand 06.12.2026)
+
+1. Stufe 1 abschließen (die offenen Punkte oben, vor allem Emulator-Test und manueller Test).
+2. Rest von A2 (derived, `Collection.svelte`, `rx.store.ts`, `media.store.ts`): Einheitlichkeit, nicht Voraussetzung.
+3. A3 und A4 nur, soweit sie in Stufe 2 ohnehin pro Komponente anfallen (Dispatcher → Callback-Props).
+4. A6: optional, am wenigsten zielführend.
+5. Stufe 2 (Runes) komponentenweise; vorher Verhaltenstests für die jeweilige Komponente.
 
 ## Typische Fallen (in Stufe 1 aufgetreten)
 
@@ -256,3 +271,10 @@ Pro Komponente:
 - Offen: `pnpm test:once` mit Emulator; Anlegen/Löschen/Speichern in der Oberfläche; echtes Firebase-Projekt.
 - Nachtrag (auf Wunsch von Ortwin): `documents$` ohne `BehaviorSubject`; der `onSnapshot`-Listener entsteht beim ersten
   Abonnement und wird nach dem letzten abgemeldet (`refCount: true`). `unsubscribe` an `DocumentStore`/`SchemaStore` entfällt.
+
+### 06.12.2026: A1, Stufe 1 (Upgrade), Basis 4f017e1
+
+- Commits: `b968ada` (A1, Komponententests), danach das Upgrade. Nicht gepusht.
+- Die Stufe-1-Haken stammten vorher aus einem alten Patch und waren im Code nicht umgesetzt.
+- Checks und Browservergleich: siehe Stufe 1.
+- Fund: der Komponententest für Events braucht in Svelte 5 einen Host (`$on` entfällt); `MediaBrowserHost.svelte`.
