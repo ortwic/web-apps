@@ -1,5 +1,4 @@
 <script lang="ts">
-    import { derived } from 'svelte/store';
     import { push, querystring } from 'svelte-spa-router';
     import { colorScheme } from '@web-apps/svelte-tabulator';
     import { APP_FUNDING, APP_TITLE } from '../app.info';
@@ -12,8 +11,8 @@
     import FirebaseConfigEditForm from '../lib/components/settings/FirebaseConfigEditForm.svelte';
     import TermsOfUseDialog from '../lib/components/common/TermsOfUseDialog.svelte'; 
     
-    const themeIcon = derived(colorScheme, s => s === 'light' ? 'bx-moon' : 'bx-sun');
-    const targetUrl = derived(querystring, q => q?.split('=')[1] ?? '/');
+    $: themeIcon = $colorScheme === 'light' ? 'bx-moon' : 'bx-sun';
+    $: targetUrl = $querystring?.split('=')[1] ?? '/';
     let disabled = !settingsStore.anySettings();
 
     function toggleTheme() {
@@ -32,7 +31,7 @@
         {#if $currentClientUser$}
         <Logout user={$currentClientUser$} />
         {:else}
-        <Login on:login={() => push($targetUrl)} />
+        <Login on:login={() => push(targetUrl)} />
         {/if}
         <button on:click={() => push('/')} disabled={!$appAdapter$.validConfig}>
             <i class="bx bxs-grid"></i> Index
@@ -41,7 +40,7 @@
             <i class="bx bx-folder-open"></i> Media
         </button>
         <button class="" title="Switch Theme" on:click={() => toggleTheme()}>
-            <i class="bx {$themeIcon}"></i> {$colorScheme === 'light' ? 'Dark' : 'Light'}
+            <i class="bx {themeIcon}"></i> {$colorScheme === 'light' ? 'Dark' : 'Light'}
         </button>
     </p>
     <p>

@@ -1,19 +1,7 @@
-import { readable, type Readable } from "svelte/store";
+import type { Readable } from "svelte/store";
 import { Observable } from "rxjs";
 
+/** Only needed for stores of external libraries (svelte-spa-router, svelte-tabulator). */
 export function fromStore<T>(store: Readable<T>): Observable<T> {
     return new Observable((observer) => store.subscribe(value => observer.next(value)));
-}
-
-export function toStore<T>(source: Observable<T> | Promise<T>, initialValue?: T): Readable<T> {
-  return readable<T>(initialValue, (set) => {
-    if (source instanceof Observable) {
-      const sub = source.subscribe({
-        next: set,
-        error: console.error
-      });
-      return () => sub.unsubscribe();
-    }
-    source.then(set).catch(console.error);
-  });
 }

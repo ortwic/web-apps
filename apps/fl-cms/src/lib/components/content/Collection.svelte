@@ -3,7 +3,7 @@
     import yaml from 'js-yaml';
     import { onDestroy } from 'svelte';
     import { push } from 'svelte-spa-router';
-    import { firstValueFrom, map, Observable, of, switchMap } from 'rxjs';
+    import { firstValueFrom, map, Observable, of, shareReplay, switchMap } from 'rxjs';
     import { createTable, appendColumnSelectorMenu } from '@web-apps/svelte-tabulator';
     import type { CellComponent, ColumnComponent, Options, TableView } from '@web-apps/svelte-tabulator';
     import { createDefault } from '../../utils/content.helper';
@@ -15,8 +15,7 @@
     import type { DocumentSourceOptions } from '../../stores/data-source.types';
     import { showError, showInfo } from '../../stores/notification.store';
     import { prepareColumnDefinitions } from '../../utils/column.helper';
-    import { fromStore, toStore } from '../../utils/rx.store';
-    import Breadcrumb from '../ui/Breadcrumb.svelte';
+        import Breadcrumb from '../ui/Breadcrumb.svelte';
     import Toolbar from '../ui/Toolbar.svelte';
     import Loading from '../ui/Loading.svelte';
     import Modal from '../ui/Modal.svelte';
@@ -51,10 +50,11 @@
         bulkEditUpdateSameValuesOnly: false,
     };
     const source$ = createDocumentSource(documentStore$, dsOptions);
-    const documents = toStore(source$.pipe(switchMap(s => s)));
-    const isLoading = toStore(source$.pipe(switchMap(s => s.isLoading)));
-    const hasMore = toStore(source$.pipe(switchMap(s => s.hasMore)));
-    const totalCount = toStore(documentStore$.pipe(switchMap(s => s.countDocuments())));
+    const shared = { bufferSize: 1, refCount: true };
+    const documents$ = source$.pipe(switchMap(s => s), shareReplay(shared));
+    const isLoading$ = source$.pipe(switchMap(s => s.isLoading), shareReplay(shared));
+    const hasMore$ = source$.pipe(switchMap(s => s.hasMore), shareReplay(shared));
+    const totalCount$ = documentStore$.pipe(switchMap(s => s.countDocuments()), shareReplay(shared));
     const options: Options = {
         selectableRows: 'highlight',
         rowHeader: {
@@ -136,7 +136,7 @@
     }
 
     function handleInfiniteScroll(element: HTMLElement, top: number) {
-        if ($hasMore && top + element.clientHeight >= element.scrollHeight - INFINITE_SCROLL_THRESHOLD_PX) {
+        if ($hasMore$ && top + element.clientHeight >= element.scrollHeight - INFINITE_SCROLL_THRESHOLD_PX) {
             $source$.loadNextPage();
         }
     }
@@ -197,7 +197,7 @@
             <Breadcrumb path={$documentStore$.path ?? ''} rootPath="/page" on:navigate={({ detail: path }) => push(`/${path}`)} />
         </span>
         <span class="no-wrap">
-            Σ {$documents?.length ?? ''}/{$totalCount ?? ''}
+            Σ {$documents$?.length ?? ''}/{$totalCount$ ?? ''}
         </span>
     </Toolbar>
 </header>
@@ -205,9 +205,9 @@
 {#await firstValueFrom(schema$)}
 <Loading title="schema"/>
 {:then schema}
-<Loading title="datasource" isLoading={$isLoading} overlay={initialized}>
+<Loading title="datasource" isLoading={$isLoading$} overlay={initialized}>
     <section use:fitToViewportHeight>
-        {#if $documents}
+        {#if $documents$}
         <CollectionImport bind:showSelectFile={showImportDialog} on:confirmed={({ detail }) => importDocuments(detail)}>
             <!-- on path change columns must be invalidated to keep them in sync -->
             {#key $columnDefs$}
@@ -215,7 +215,7 @@
                 ...options,
                 idField,            
                 columns: $columnDefs$,
-                data$: fromStore(documents),
+                data$: documents$,
                 persistenceID: $persistenceID$, 
                 groupByLabel: 'Group by',
                 onInit: tableInit,

@@ -1,7 +1,6 @@
 <script lang="ts">
     import { onMount } from 'svelte';
     import { link } from 'svelte-spa-router';
-    import { derived, writable } from 'svelte/store';
     import { APP_TITLE } from '../app.info';
     import type { Collection } from '../lib/models/schema.type';
     import { showError, showWarn } from '../lib/stores/notification.store';
@@ -16,8 +15,8 @@
     $: disabled = !$currentClientUser$;
 
     let showSelectCollection = false;
-    let currentSubScheme = writable<Collection>();
-    let currentSubSchemePath = derived(currentSubScheme, (item) => item && item.pathSegments && item.pathSegments[0] || '');
+    let currentSubScheme!: Collection;
+    $: currentSubSchemePath = currentSubScheme?.pathSegments?.[0] || '';
     let pathInput: HTMLInputElement;
 
     onMount(() => {
@@ -47,7 +46,7 @@
 
     function select(item: Collection) {
         showSelectCollection = true;
-        currentSubScheme.set(item);
+        currentSubScheme = item;
     }
 
     async function remove(item: Collection) {
@@ -117,7 +116,7 @@
 
 <Modal open={showSelectCollection} width="14em" on:close={() => (showSelectCollection = false)}>
     {#if showSelectCollection}
-    <SelectCollection item={$currentSubScheme} path={$currentSubSchemePath} />
+    <SelectCollection item={currentSubScheme} path={currentSubSchemePath} />
     {/if}
 </Modal>
 

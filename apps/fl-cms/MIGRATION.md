@@ -97,10 +97,10 @@ sie folgen nach Stufe 1 (siehe „Reihenfolge ab hier“):
 - [x] `notification.store.ts` (`exists` abonniert heute ohne Abmeldung); Konsument `Snackbar.svelte` (Patch `fl-cms-a2-notification-store-rxjs.patch`)
 - [x] `document.service.ts`, `schema.service.ts`, `firestore.helper.ts` samt
       `schema.service.test.ts`; `Index`, `CollectionEditor`, `Page`, `Config` (Emulator-Test grün, Ortwin 06.12.)
-- [ ] Komponenten ohne `derived`: `Page`, `SelectCollection`, `Header`, `Settings`,
-      `FirebaseConfigEditForm`, `Index` (reine Anzeigewerte dürfen `$:` sein)
-- [ ] `Collection.svelte`: `toStore` entfernen, Observables mit `shareReplay`
-- [ ] `rx.store.ts`: `toStore` löschen; `fromStore` nur noch für `svelte-spa-router`
+- [x] Komponenten ohne `derived`: `Page`, `Header`, `Settings`, `Index` (`SelectCollection` war schon in A2/documents erledigt;
+      `FirebaseConfigEditForm` enthielt kein `derived`); Anzeigewerte jetzt `$:`
+- [x] `Collection.svelte`: `toStore` entfernt, Observables `documents$`, `isLoading$`, `hasMore$`, `totalCount$` mit `shareReplay` (`refCount: true`)
+- [x] `rx.store.ts`: `toStore` gelöscht; `fromStore` nur noch für externe Stores (`svelte-spa-router`, `colorScheme`)
 - [ ] `svelte-tabulator`: `media.store.ts`, `table-view.store.ts` (zusammen mit A5)
 
 ### A3 Weitere Hindernisse für Runes
@@ -278,3 +278,11 @@ Pro Komponente:
 - Die Stufe-1-Haken stammten vorher aus einem alten Patch und waren im Code nicht umgesetzt.
 - Checks und Browservergleich: siehe Stufe 1.
 - Fund: der Komponententest für Events braucht in Svelte 5 einen Host (`$on` entfällt); `MediaBrowserHost.svelte`.
+
+### 06.12.2026: A2 Rest (Komponenten, Collection, rx.store), unter Svelte 5 (Legacy-Modus)
+
+- `derived` in `Header`, `Settings`, `Index`, `Page` ersetzt (`$:` bzw. `fromStore(params).pipe(...)` mit `shareReplay`).
+- `Collection.svelte` ohne `toStore`; `rx.store.ts` enthält nur noch `fromStore`.
+- Checks: vitest 130/138 (8 Emulator-Tests), `svelte-check` Liste identisch zur Ausgangslage, `vite build` ok.
+- Browser (In-Memory-Firestore-Fake): Index, Collection (Zeilen, Zähler), Dokument, Config, Settings (Zurück-Link mit `return`, Theme-Umschalter), Header-Icon je Route.
+- Offen für diesen Punkt: Tabulator-Tabelle mit echten Daten (Paginierung, `hasMore`), Bulk-Edit.
