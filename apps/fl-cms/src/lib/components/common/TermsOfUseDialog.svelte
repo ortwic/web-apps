@@ -1,24 +1,27 @@
 <script lang="ts">
-  import { createEventDispatcher } from "svelte";
   import Modal from "../ui/Modal.svelte";
   import Toolbar from "../ui/Toolbar.svelte";
 
-  export let open = false;
+  interface Props {
+    open?: boolean;
+    onaccept?: () => void;
+  }
 
-  const dispatch = createEventDispatcher<{ accept: void }>();
+  let { open = $bindable(false), onaccept }: Props = $props();
 
-  let agreed = false;
+  let agreed = $state(false);
 
   function accept() {
-    dispatch('accept');
+    onaccept?.();
     open = false;
   }
 </script>
 
 
-<Modal {open} on:close={() => open = false} closable={false} width="80%">
+
+<Modal {open} onclose={() => open = false} closable={false} width="80%">
     <Toolbar>
-        <span slot="title">Terms of Use</span>
+        {#snippet title()}Terms of Use{/snippet}
     </Toolbar>
     <h3>🍪 This app only stores the data that is absolutely necessary for its operation. 🍪</h3>
     <p>
@@ -50,7 +53,7 @@
         <label for="agreed">I've read and understood the above. I'll accept 'em.</label>
     </p>
     <footer class="x-flex-full">
-        <button disabled={!agreed} on:click={accept} class="w-100">
+        <button disabled={!agreed} onclick={accept} class="w-100">
             Got it &nbsp; <i class="bx bx-check"></i>
         </button>
     </footer>

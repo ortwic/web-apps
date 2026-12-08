@@ -2,21 +2,20 @@
     import '../../../styles/tabulator.css';
     import yaml from 'js-yaml';
     import { onDestroy } from 'svelte';
-    import { push } from 'svelte-spa-router';
-    import { firstValueFrom, map, Observable, of, switchMap } from 'rxjs';
+    import { push } from '@keenmate/svelte-spa-router';
+    import { combineLatest, firstValueFrom, map, Observable, of, shareReplay, switchMap } from 'rxjs';
     import { createTable, appendColumnSelectorMenu } from '@web-apps/svelte-tabulator';
     import type { CellComponent, ColumnComponent, Options, TableView } from '@web-apps/svelte-tabulator';
     import { createDefault } from '../../utils/content.helper';
     import type { Entity, Collection } from '../../models/schema.type';
-    import { currentClientUser } from '../../stores/app.store';
+    import { currentClientUser$ } from '../../stores/app.store';
     import { DocumentStore } from '../../stores/db/document.service';
     import { timestampToIsoDate } from '../../stores/db/firestore.helper';
     import { createDocumentSource } from '../../stores/data-source.store';
     import type { DocumentSourceOptions } from '../../stores/data-source.types';
     import { showError, showInfo } from '../../stores/notification.store';
     import { prepareColumnDefinitions } from '../../utils/column.helper';
-    import { fromStore, toStore } from '../../utils/rx.store';
-    import Breadcrumb from '../ui/Breadcrumb.svelte';
+        import Breadcrumb from '../ui/Breadcrumb.svelte';
     import Toolbar from '../ui/Toolbar.svelte';
     import Loading from '../ui/Loading.svelte';
     import Modal from '../ui/Modal.svelte';
@@ -40,7 +39,7 @@
     let initialized = false;
     let headerEl: HTMLElement;
 
-    $: disabled = !$currentClientUser;
+    $: disabled = !$currentClientUser$;
 
     const INFINITE_SCROLL_THRESHOLD_PX = 400;
     const idField = 'id';
@@ -51,10 +50,11 @@
         bulkEditUpdateSameValuesOnly: false,
     };
     const source$ = createDocumentSource(documentStore$, dsOptions);
-    const documents = toStore(source$.pipe(switchMap(s => s)));
-    const isLoading = toStore(source$.pipe(switchMap(s => s.isLoading)));
-    const hasMore = toStore(source$.pipe(switchMap(s => s.hasMore)));
-    const totalCount = toStore(documentStore$.pipe(switchMap(s => s.countDocuments())));
+    const shared = { bufferSize: 1, refCount: true };
+    const documents$ = source$.pipe(switchMap(s => s), shareReplay(shared));
+    const isLoading$ = source$.pipe(switchMap(s => s.isLoading), shareReplay(shared));
+    const hasMore$ = source$.pipe(switchMap(s => s.hasMore), shareReplay(shared));
+    const totalCount$ = documentStore$.pipe(switchMap(s => s.countDocuments()), shareReplay(shared));
     const options: Options = {
         selectableRows: 'highlight',
         rowHeader: {
@@ -90,6 +90,11 @@
             }
         ]
     })));
+    // columns and persistence id are needed together to create the table, so they are emitted as one value
+    const tableConfig$ = combineLatest([columnDefs$, persistenceID$]).pipe(
+        map(([columns, persistenceID]) => ({ columns, persistenceID })),
+        shareReplay(shared)
+    );
     const currentColumns = writable<ColumnComponent[]>([]);
 
     /**
@@ -136,7 +141,7 @@
     }
 
     function handleInfiniteScroll(element: HTMLElement, top: number) {
-        if ($hasMore && top + element.clientHeight >= element.scrollHeight - INFINITE_SCROLL_THRESHOLD_PX) {
+        if ($hasMore$ && top + element.clientHeight >= element.scrollHeight - INFINITE_SCROLL_THRESHOLD_PX) {
             $source$.loadNextPage();
         }
     }
@@ -193,11 +198,13 @@
         <button title="Settings" class="icon clear" on:click={(ev) => moreMenu.showPopupMenu(ev)}>
             <i class="bx bx-dots-vertical"></i>
         </button>
-        <span slot="title">
-            <Breadcrumb path={$documentStore$.path ?? ''} rootPath="/page" on:navigate={({ detail: path }) => push(`/${path}`)} />
+        {#snippet title()}
+        <span>
+            <Breadcrumb path={$documentStore$.path ?? ''} rootPath="/page" onnavigate={(path) => push(`/${path}`)} />
         </span>
+        {/snippet}
         <span class="no-wrap">
-            Σ {$documents?.length ?? ''}/{$totalCount ?? ''}
+            Σ {$documents$?.length ?? ''}/{$totalCount$ ?? ''}
         </span>
     </Toolbar>
 </header>
@@ -205,18 +212,18 @@
 {#await firstValueFrom(schema$)}
 <Loading title="schema"/>
 {:then schema}
-<Loading title="datasource" isLoading={$isLoading} overlay={initialized}>
+<Loading title="datasource" isLoading={$isLoading$} overlay={initialized}>
     <section use:fitToViewportHeight>
-        {#if $documents}
+        {#if $documents$ && $tableConfig$}
         <CollectionImport bind:showSelectFile={showImportDialog} on:confirmed={({ detail }) => importDocuments(detail)}>
             <!-- on path change columns must be invalidated to keep them in sync -->
-            {#key $columnDefs$}
+            {#key $tableConfig$}
             <div id="table" use:createTable={{
                 ...options,
                 idField,            
-                columns: $columnDefs$,
-                data$: fromStore(documents),
-                persistenceID: $persistenceID$, 
+                columns: $tableConfig$.columns,
+                data$: documents$,
+                persistenceID: $tableConfig$.persistenceID, 
                 groupByLabel: 'Group by',
                 onInit: tableInit,
                 onError: (err) => showError(`${err}`)
@@ -227,7 +234,7 @@
     </section>
 </Loading>
 
-<Modal open={showAddEntry} width="0" on:close={() => showAddEntry = false}>
+<Modal open={showAddEntry} width="0" onclose={() => showAddEntry = false}>
     <p>Enter unique id for {schema?.name}</p>
     <input id="entry-id" type="text" required placeholder="documentId" pattern="\w+"
         bind:value={newEntryId} on:keydown={(e) => e.key === 'Enter' && addEntry(schema)} />
@@ -257,9 +264,9 @@
 </PopupMenu>
 
 <style lang="scss">
-  .menu-item {
-    padding: .2rem .6rem;
-  }
+    .menu-item {
+        padding: .2rem .6rem;
+    }
 
   #table {
     overflow: auto;

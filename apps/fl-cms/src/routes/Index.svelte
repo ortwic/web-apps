@@ -1,27 +1,26 @@
 <script lang="ts">
     import { onMount } from 'svelte';
-    import { link } from 'svelte-spa-router';
-    import { derived, writable } from 'svelte/store';
+    import { link } from '@keenmate/svelte-spa-router';
     import { APP_TITLE } from '../app.info';
     import type { Collection } from '../lib/models/schema.type';
     import { showError, showWarn } from '../lib/stores/notification.store';
-    import { currentClientUser } from '../lib/stores/app.store';
+    import { currentClientUser$ } from '../lib/stores/app.store';
     import { createSchemaStore } from '../lib/stores/db/firestore.helper';
     import Modal from '../lib/components/ui/Modal.svelte';
     import SelectCollection from '../lib/components/schema/SelectCollection.svelte';
 
-    const schemaStore = createSchemaStore();
-    const schemas = $schemaStore;
+    const schemaStore$ = createSchemaStore();
+    const schemas$ = $schemaStore$.collections$;
 
-    $: disabled = !$currentClientUser;
+    $: disabled = !$currentClientUser$;
 
     let showSelectCollection = false;
-    let currentSubScheme = writable<Collection>();
-    let currentSubSchemePath = derived(currentSubScheme, (item) => item && item.pathSegments && item.pathSegments[0] || '');
+    let currentSubScheme!: Collection;
+    $: currentSubSchemePath = currentSubScheme?.pathSegments?.[0] || '';
     let pathInput: HTMLInputElement;
 
     onMount(() => {
-        if (!$currentClientUser) {
+        if (!$currentClientUser$) {
             showWarn('You are not logged in: Read only mode.');
         }
     })
@@ -31,7 +30,7 @@
         if (!path) {
             return showWarn('Invalid collection name');
         }
-        const exists = $schemas.some((item) => item.path === path);
+        const exists = $schemas$.some((item) => item.path === path);
         if (exists) {
             return showWarn('Collection already exists');
         }
@@ -39,7 +38,7 @@
         pathInput.value = '';
 
         try {
-            return $schemaStore?.createCollections(path);
+            return $schemaStore$?.createCollections(path);
         } catch (ex: any) {
             showError(ex.message);
         }
@@ -47,7 +46,7 @@
 
     function select(item: Collection) {
         showSelectCollection = true;
-        currentSubScheme.set(item);
+        currentSubScheme = item;
     }
 
     async function remove(item: Collection) {
@@ -57,7 +56,7 @@
             message += `\n\nWARNING! This collections will be removed too:\n${subs}`;
         }
         if (confirm(message)) {
-            return $schemaStore?.removeCollections(item.path);
+            return $schemaStore$?.removeCollections(item.path);
         }
     }
 </script>
@@ -68,7 +67,7 @@
 
 <section class="content-64">
     <div class="grid">
-        {#each $schemas as item, i}
+        {#each $schemas$ as item, i}
             <div class="flex-center item emphasis">
                 <div class="actions">
                     <a role="button" class="icon clear" href="#/config/{item.path}" title="config {item.path}" 
@@ -108,16 +107,16 @@
                 placeholder="New collection"
             />
             <br/>
-            <button disabled={disabled || !pathInput?.value} class="clear" on:click={add}>
+            <button title="Add new" disabled={disabled || !pathInput?.value} class="clear" on:click={add}>
                 <i class="bx bx-plus"></i>
             </button>
         </div>
     </div>
 </section>
 
-<Modal open={showSelectCollection} width="14em" on:close={() => (showSelectCollection = false)}>
+<Modal open={showSelectCollection} width="14em" onclose={() => (showSelectCollection = false)}>
     {#if showSelectCollection}
-    <SelectCollection item={$currentSubScheme} path={$currentSubSchemePath} />
+    <SelectCollection item={currentSubScheme} path={currentSubSchemePath} />
     {/if}
 </Modal>
 

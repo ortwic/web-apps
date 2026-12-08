@@ -13,6 +13,7 @@ dist
 dist-ssr
 dev-dist
 *.local
+*.patch
 
 # Editor directories and files
 !.vscode/extensions.json
@@ -20,8 +21,4 @@ dev-dist
 .idea
 .firebase
 .DS_Store
-*.suo
-*.ntvs*
-*.njsproj
-*.sln
 *.sw?

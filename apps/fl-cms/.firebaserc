@@ -13,14 +13,14 @@
         ]
       },
       "storage": {
-        "emulator": [
+        "demo-fl-cms": [
           "firebase/storage.rules"
         ]
       }
     },
-    "emulator": {
+    "demo-fl-cms": {
       "storage": {
-        "emulator": [
+        "demo-fl-cms": [
           "firebase/storage.rules"
         ]
       }

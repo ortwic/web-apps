@@ -1,29 +1,41 @@
 <script lang="ts">
     import 'bytemd/dist/index.css';
+    import { untrack } from 'svelte';
     import { Editor, Viewer } from 'bytemd'
-    import { createEventDispatcher } from 'svelte';
     import ImageSelectDialog from '../media/ImageDialog.svelte';
-    import { currentStorage } from '../../stores/storage/storage.service';
+    import { currentStorage$ } from '../../stores/storage/storage.service';
     import { imageSelectPlugin, resolveImagesPlugin } from '../../extensions/bytemd-images.plugins';
     import { purgeHtmlPlugin } from '../../extensions/bytemd-turndown.plugin';
     import { debounce } from '../../utils/input.helper';
 
-    export let value = '';
-    export let placeholder = '';
-    export let disabled = false;
-    export let mediaPath = '';
-    export let storeUrl = false;
-    export let debounceInMs = 500;
+    interface Props {
+        value?: string;
+        placeholder?: string;
+        disabled?: boolean;
+        mediaPath?: string;
+        storeUrl?: boolean;
+        debounceInMs?: number;
+        onchanged?: (value: string) => void;
+    }
 
-    let imageSelect: ImageSelectDialog;
-    let showImageSelector = false;
+    let {
+        value = '',
+        placeholder = '',
+        disabled = false,
+        mediaPath = '',
+        storeUrl = false,
+        debounceInMs = 500,
+        onchanged,
+    }: Props = $props();
 
-    const dispatch = createEventDispatcher<{ changed: string }>();
-	const handleChange = debounce((value) => dispatch("changed", value), debounceInMs);
-    const viewerPlugins = [resolveImagesPlugin($currentStorage)];
+    let showImageSelector = $state(false);
+    let resolveSelection: ((path: string) => void) | undefined;
+
+    const handleChange = debounce((value) => onchanged?.(value), untrack(() => debounceInMs));
+    const viewerPlugins = [resolveImagesPlugin($currentStorage$)];
     const editorPlugins = [
         imageSelectPlugin(selectImage), 
-        resolveImagesPlugin($currentStorage),
+        resolveImagesPlugin($currentStorage$),
         purgeHtmlPlugin()
     ];
 
@@ -31,17 +43,17 @@
         showImageSelector = true;
 
         return new Promise<string>((resolve) => {
-            imageSelect.$on('select', ({ detail: item }) => {
-                showImageSelector = false;
-                resolve(storeUrl ? item.url : item.path);
-            });
-            imageSelect.$on('close', () => {
-                showImageSelector = false;
-                resolve('');
-            });
+            resolveSelection = resolve;
         });
     }
+
+    function finishSelection(path: string) {
+        showImageSelector = false;
+        resolveSelection?.(path);
+        resolveSelection = undefined;
+    }
 </script>
+
 
 {#if disabled}
 <div class="input">
@@ -52,5 +64,7 @@
     plugins={editorPlugins} 
     on:change={({ detail }) => handleChange(detail['value'])}/>
 
-<ImageSelectDialog bind:this={imageSelect} open={showImageSelector} path={mediaPath} />
+<ImageSelectDialog open={showImageSelector} path={mediaPath}
+    on:select={({ detail: item }) => finishSelection(storeUrl ? item.url : item.path)}
+    on:close={() => finishSelection('')} />
 {/if}

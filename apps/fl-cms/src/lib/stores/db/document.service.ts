@@ -1,4 +1,3 @@
-import { type Invalidator, type Readable, type Subscriber, type Unsubscriber, writable } from 'svelte/store';
 import type { CollectionReference, DocumentData, Firestore, Query, QueryConstraint, QueryDocumentSnapshot, SnapshotOptions } from 'firebase/firestore';
 import { collection, onSnapshot, doc, writeBatch, query, getDocs, setDoc, startAfter, limit, getCountFromServer } from 'firebase/firestore';
 import { collectionData, docData, collectionCount } from 'rxfire/firestore';
@@ -30,29 +29,43 @@ const snapshotOptions: SnapshotOptions = {
     serverTimestamps: 'none'
 };
 
-export class DocumentStore<T extends Entity> implements DocumentContract<T>, Readable<T[]> {
-    private readonly documents = writable<T[]>([]);
-    readonly unsubscribe: () => void = () => {};
+export class DocumentStore<T extends Entity> implements DocumentContract<T> {
+    /** Live documents of the collection. The Firestore listener exists only while subscribed. */
+    readonly documents$: Observable<T[]>;
 
     constructor(private store: Firestore | null, 
         public readonly path: string | undefined
     ) {
-        const pathValid = path && path.split('/').length % 2 > 0;
-        if (!pathValid) {
-            console.warn(`Invalid path: ${path}`);
-        }
-
-        if (store && pathValid) {
-            const reference = collection(store, path);
-            this.unsubscribe = onSnapshot(reference, (snapshot) => {
-                const docs = snapshot.docs.map((d) => (<T>{ id: d.id, ...d.data() }));
-                this.documents.set(docs);
-            });
-        } 
+        this.documents$ = this.listenToCollection().pipe(
+            startWith([]),
+            shareReplay({ bufferSize: 1, refCount: true }),
+        );
     }
 
-    subscribe(run: Subscriber<T[]>, invalidate?: Invalidator<T[]> | undefined): Unsubscriber {
-        return this.documents.subscribe(run, invalidate);
+    private listenToCollection(): Observable<T[]> {
+        const pathValid = this.path && this.path.split('/').length % 2 > 0;
+        if (!pathValid) {
+            console.warn(`Invalid path: ${this.path}`);
+        }
+
+        if (!this.store || !pathValid) {
+            return of();
+        }
+        return new Observable<T[]>((subscriber) =>
+            onSnapshot(
+                collection(this.store!, this.path!),
+                (snapshot) => {
+                    subscriber.next(snapshot.docs.map((d) => (<T>{ id: d.id, ...d.data() })));
+                },
+                (error) => {
+                    const reason = error instanceof Error ? error.message : String(error);
+                    showError( `Cannot read "${this.path}": ${reason}`);
+                    // Firestore ends the listener after an error. Complete instead of error, so
+                    // the last value stays and the next subscription starts a fresh listener.
+                    subscriber.complete();
+                }
+            )
+        );
     }
 
     countDocuments(): Observable<number> {

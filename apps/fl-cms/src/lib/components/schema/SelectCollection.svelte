@@ -1,6 +1,6 @@
 <script lang="ts">
-    import { link } from "svelte-spa-router";
-    import { derived } from "svelte/store";
+    import { link } from "@keenmate/svelte-spa-router";
+    import { map } from "rxjs";
     import type { Collection } from "../../models/schema.type";
     import Modal from "../ui/Modal.svelte";
     import Toolbar from "../ui/Toolbar.svelte";
@@ -9,8 +9,10 @@
     export let item: Collection;
     export let path: string;
     let lastSelectedId = '';
-    let contentStore = createDocumentStore(path);
-    const navigation = derived($contentStore, documents => documents.map(d => navigationInfo(d.id)));
+    const contentStore$ = createDocumentStore(path);
+    const navigation$ = $contentStore$.documents$.pipe(
+        map(documents => documents.map(d => navigationInfo(d.id)))
+    );
 
     function navigationInfo(id: string) {
         const segments = item.pathSegments || item.path.split('/');
@@ -25,10 +27,12 @@
 </script>
 
 <Toolbar>
-    <span slot="title" class="no-wrap">{path}</span>
+    {#snippet title()}
+    <span class="no-wrap">{path}</span>
+    {/snippet}
 </Toolbar>
 <ul>
-    {#each $navigation as nav}
+    {#each $navigation$ as nav}
     {#if nav.nested}
     <li>
         <!-- svelte-ignore a11y-interactive-supports-focus -->
@@ -37,7 +41,7 @@
         <a role="button" on:click|preventDefault={() => lastSelectedId = nav.id} class="pointer">
             {nav.id}
         </a>
-        <Modal open={lastSelectedId === nav.id} width="{nav.path.length + 4}em" on:close={() => (lastSelectedId = '')}>
+        <Modal open={lastSelectedId === nav.id} width="{nav.path.length + 4}em" onclose={() => (lastSelectedId = '')}>
             {#if lastSelectedId === nav.id}
             <svelte:self {item} path={nav.path} />
             {/if}

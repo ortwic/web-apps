@@ -1,5 +1,7 @@
 <script lang="ts">
-    import { saveSelectedProjectId, settingsStore } from '../../stores/settings.store';
+    import { settingsStore } from '../../stores/settings.store';
+
+    const { settings$ } = settingsStore;
 
     export let disabled = false;
     export let width = '6rem';
@@ -7,14 +9,14 @@
     function selectProject(ev: Event) {
         const target = ev.target as HTMLSelectElement;
         if (target?.value) {
-            saveSelectedProjectId(target.value);
+            settingsStore.saveSelectedProjectId(target.value);
         }
     }
 </script>
 
 <select style:width={width} {disabled} name="config" 
-    value={$settingsStore.selectedProjectId} on:change={selectProject}>
-    {#each Object.entries($settingsStore.firebaseConfigs) as [value, config]}
+    value={$settings$.selectedProjectId} on:change={selectProject}>
+    {#each Object.entries($settings$.firebaseConfigs) as [value, config]}
         <option {value}>{value}</option>
     {/each}
 </select>

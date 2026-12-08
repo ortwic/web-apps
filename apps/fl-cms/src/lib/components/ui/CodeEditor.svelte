@@ -1,14 +1,9 @@
-<script lang="ts">
-    import { createEventDispatcher } from 'svelte';
+<script lang="ts" generics="T">
     import { codemirror } from '../../directives/schemaEditor';
     import type { Extension } from '@codemirror/state';
     import { colorScheme } from '@web-apps/svelte-tabulator';
 
-    type T = $$Generic<any>;
-    export let value = {} as T;
-    export let debounceInMs = 500;
-    export let extensions: Extension[] = [];
-    export let schema: {} = {
+    const anyJsonSchema = {
         $schema: 'https://json-schema.org/draft/2020-12/schema',
         $id: 'https://example.com/json-value.schema.json',
         title: 'Any JSON Value',
@@ -19,14 +14,30 @@
         items: {},
     };
 
-    const dispatch = createEventDispatcher<{ changed: T; error: string }>();
+    interface Props {
+        value?: T;
+        debounceInMs?: number;
+        extensions?: Extension[];
+        schema?: {};
+        onchanged?: (value: T) => void;
+        onerror?: (error: string) => void;
+    }
+
+    let {
+        value = {} as T,
+        debounceInMs = 500,
+        extensions = [],
+        schema = anyJsonSchema,
+        onchanged,
+        onerror,
+    }: Props = $props();
 
     function onChanged(value: T) {
-        dispatch('changed', value);
+        onchanged?.(value);
     }
 
     function onError(error: string) {
-        dispatch('error', error);
+        onerror?.(error);
     }
 </script>
 

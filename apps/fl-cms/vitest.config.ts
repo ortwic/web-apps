@@ -12,6 +12,8 @@ export default defineConfig({
             },
         },
     },
+    // Svelte 5 resolves to its server build in Node, unless the browser condition is set
+    resolve: process.env.VITEST ? { conditions: ['browser'] } : undefined,
     plugins: [svelte({ hot: !process.env.VITEST })],
     test: {
         globals: true,

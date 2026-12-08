@@ -1,15 +1,20 @@
 <script lang="ts">
     import type { User } from "firebase/auth";
-    import { appStore } from "../../stores/app.store";
+    import { appAdapter$ } from "../../stores/app.store";
 
-    export let user: User | null;
+    interface Props {
+        user: User | null;
+    }
+
+    let { user }: Props = $props();
 
     function logout() {
-        $appStore.signOut();
+        $appAdapter$.signOut();
     }
 </script>
 
-<button disabled={!user} on:click={logout}>
+
+<button disabled={!user} onclick={logout}>
     <i class="bx bx-log-out"></i>
     <span>Logout {user?.displayName}</span>
 </button>

@@ -1,22 +1,24 @@
 <script lang="ts">
-    import { createEventDispatcher } from 'svelte';
+    import type { Snippet } from 'svelte';
     import { showError } from '../../stores/notification.store';
 
-    export let accept: string[] = [];
+    interface Props {
+        accept?: string[];
+        ondrop?: (detail: { data: string; file: File }) => void;
+        onenter?: () => void;
+        children?: Snippet;
+    }
 
-    const dispatch = createEventDispatcher<{
-        drop: { data: string; file: File };
-        enter: void;
-    }>();
+    let { accept = [], ondrop, onenter, children }: Props = $props();
 
-    let isOver = false;
+    let isOver = $state(false);
     let dragCounter = 0;  // ← zählt verschachtelte enter/leave
 
     function handleDragEnter() {
         dragCounter++;
         if (dragCounter === 1) {
             isOver = true;
-            dispatch('enter');
+            onenter?.();
         }
     }
 
@@ -37,7 +39,7 @@
             if (item.kind === 'file') {
                 const file = item.getAsFile() ?? ({} as File);
                 if (accept.includes(file.type)) {
-                    readFile(file, (data) => dispatch('drop', { data, file }));
+                    readFile(file, (data) => ondrop?.({ data, file }));
                 } else {
                     showError(`Unsupported file type: ${file.type}`);
                 }
@@ -55,12 +57,12 @@
 <div
     title="Drop file here to import data"
     class:is-over={isOver}
-    on:dragover|preventDefault={() => {}}
-    on:dragenter|preventDefault={handleDragEnter}
-    on:dragleave|preventDefault={handleDragLeave}
-    on:drop|preventDefault={handleDrop}
+    ondragover={(e) => e.preventDefault()}
+    ondragenter={(e) => { e.preventDefault(); handleDragEnter(); }}
+    ondragleave={(e) => { e.preventDefault(); handleDragLeave(); }}
+    ondrop={(e) => { e.preventDefault(); handleDrop(e); }}
 >
-    <slot></slot>
+    {@render children?.()}
     {#if isOver}
         <div class="drop-overlay">
             <span>Drop to import</span>

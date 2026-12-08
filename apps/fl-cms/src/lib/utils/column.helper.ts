@@ -1,18 +1,17 @@
 import { marked } from "marked";
-import { get } from "svelte/store";
 import { autoFilter, label, timestamp } from "@web-apps/svelte-tabulator";
 import type { ColumnDefinition, CellComponent, Editor, MenuObject } from "@web-apps/svelte-tabulator";
 import type { Collection } from "../models/schema.type";
 import type { AnyProperty, BlockSetProperty, MapProperty } from "../packages/firecms_core/types/properties.simple";
 import type { ColumnOptions } from "../models/column.type";
 import { arrayToSectionMap, isFileType, isUrlProperty, isMarkdown, sortByOrder } from "./content.helper";
-import { currentStorage } from "../stores/storage/storage.service";
+import { currentStorage$ } from "../stores/storage/storage.service";
+import { getCurrentValue } from "./rx.helper";
 import type { SectionType } from "../models/content.type";
 import { isRelativeUrl } from "./string.helper";
 import { arrayInputEditor } from "./tabulator/input.editor";
 
 export function prepareColumnDefinitions<T>(schema: Collection | null, options: ColumnOptions<T>): ColumnDefinition[] {
-    const storage = get(currentStorage);
     const columns = actionColumns(options);
     return sortByOrder(schema?.properties as Record<string, AnyProperty> ?? [])
         .sort(([, a], [, b]) => (a.order ?? Infinity) - (b.order ?? Infinity))
@@ -218,7 +217,8 @@ export function prepareColumnDefinitions<T>(schema: Collection | null, options: 
         const img = document.createElement('img');
         img.classList.add('preview');
         if (isRelativeUrl(value)) {
-            storage.getFileUrl(value)
+            Promise.resolve()
+                .then(() => getCurrentValue(currentStorage$, 'currentStorage$').getFileUrl(value))
                 .then(url => img.setAttribute('src', url))
                 .catch(console.warn);
             img.setAttribute('alt', `Resolving path ${value}`);

@@ -5,7 +5,7 @@
     export let name = '';
 </script>
 
-<Modal open={!!src} on:close={() => (src = undefined)}>
+<Modal open={!!src} onclose={() => (src = undefined)}>
     {#if src}
         <img {src} alt={name} />
     {/if}

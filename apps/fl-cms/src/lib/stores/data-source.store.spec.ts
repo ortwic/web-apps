@@ -44,7 +44,6 @@ function createStoreMock(initialCount = 0) {
         // The remaining DocumentStore members are not exercised by data-source.store.
         // They are stubs so TypeScript is satisfied.
         path: 'test/collection',
-        subscribe: vi.fn(),
         unsubscribe: vi.fn(),
         getDocument: vi.fn(),
         setDocument: vi.fn(),

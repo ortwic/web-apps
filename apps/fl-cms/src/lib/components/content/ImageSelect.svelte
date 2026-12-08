@@ -3,7 +3,7 @@
     import { from, of } from "rxjs";
     import type { StorageConfig } from "../../packages/firecms_core/types/properties.simple";
     import type { StorageFile } from "../../models/storage.type";
-    import { currentStorage } from "../../stores/storage/storage.service";
+    import { currentStorage$ } from "../../stores/storage/storage.service";
     import { isRelativeUrl } from "../../utils/string.helper";
     import ImageDialog from "../media/ImageDialog.svelte";
     import Input from "../ui/Input.svelte";
@@ -16,7 +16,7 @@
     const dispatch = createEventDispatcher<{ changed: string }>();
     let open = false;
     
-    $: url$ = isRelativeUrl(value) ? from($currentStorage.getFileUrl(value)) : of(value);
+    $: url$ = isRelativeUrl(value) ? from($currentStorage$.getFileUrl(value)) : of(value);
     
     function showDialog() {
         if (!disabled) {
@@ -56,7 +56,7 @@
 <span>
     {#if value}
     <img src={value} {alt} class="preview" />
-    <Input type="url" {value} placeholder={alt} on:changed={({ detail }) => update(detail)}/>
+    <Input type="url" {value} placeholder={alt} onchanged={(detail) => update(detail)}/>
     {:else}
     <span>None</span>
     {/if}

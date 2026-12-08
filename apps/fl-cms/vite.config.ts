@@ -25,11 +25,7 @@ export default defineConfig({
         },
     },
     plugins: [
-        svelte({
-            compilerOptions: {
-                customElement: true,
-            },
-        }),
+        svelte({}),
         VitePWA({
             registerType: 'autoUpdate',
             includeAssets: [],

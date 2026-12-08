@@ -1,45 +1,59 @@
 <script lang="ts">
-  import { createEventDispatcher, tick } from "svelte";
+  import { tick } from "svelte";
   import { confirmed } from "../../utils/input.helper";
 
-  export let labels: string[];
+  interface Props {
+    labels: string[];
+    onchange?: (labels: string[]) => void;
+  }
 
-  const dispatch = createEventDispatcher<{ change: string[] }>();
+  let { labels, onchange }: Props = $props();
+
+  let list = $state<string[]>([]);
   let editRefs: Array<HTMLElement | null> = [];
 
+  $effect.pre(() => {
+    list = [...labels];
+  });
+
+  function emit() {
+    onchange?.($state.snapshot(list));
+  }
+
   async function add() {
-    labels = [...labels, ""];
+    list.push("");
 
     await tick();
-    const el = editRefs[labels.length - 1];
+    const el = editRefs[list.length - 1];
     el?.focus();
   }
 
   function update(event: Event & { currentTarget: EventTarget & HTMLSpanElement; }, i: number) {
-    labels[i] = event.currentTarget.innerText;
-    dispatch("change", labels);
+    list[i] = event.currentTarget.innerText;
+    emit();
     event.currentTarget.blur();
   }
 
   function remove(tag: string) {
-    labels = labels.filter(t => t !== tag);
-    dispatch("change", labels);
+    list = list.filter(t => t !== tag);
+    emit();
   }
 </script>
 
+
 <div class="tag-cloud">
-  {#each labels as value, i}
+  {#each list as value, i}
     <span class="label">
-      <!-- svelte-ignore a11y-no-static-element-interactions -->
+      <!-- svelte-ignore a11y_no_static_element_interactions -->
       <span contenteditable="true" bind:this={editRefs[i]}
-        on:keyup={(ev) => confirmed(ev) && update(ev, i)}
-        on:blur={(ev) => update(ev, i)}>
+        onkeyup={(ev) => confirmed(ev) && update(ev, i)}
+        onblur={(ev) => update(ev, i)}>
         {value}
       </span>
-      <button class="remove" on:click={() => remove(value)}>×</button>
+      <button class="remove" onclick={() => remove(value)}>×</button>
     </span>
   {/each}
-  <button class="icon clear" on:click={add}><i class="bx bx-plus"></i></button>
+  <button class="icon clear" onclick={add}><i class="bx bx-plus"></i></button>
 </div>
 
 <style>

@@ -16,7 +16,14 @@ export function isUnique<T extends { type: string }>(array: T[], section: T) {
 }
 
 export function withKey<T>(array: T[], keyField = 'key') {
-    const key = (item: T) => json.stringify(item);
+    // Keys must be unique within a keyed each block, but equal items (e.g. two empty strings) are legit.
+    const seen = new Map<string, number>();
+    const key = (item: T) => {
+        const base = String(json.stringify(item));
+        const count = seen.get(base) ?? 0;
+        seen.set(base, count + 1);
+        return count ? `${base}#${count}` : base;
+    };
     return array.map((item) => ({ item, [keyField]: key(item) }));
 }
 
