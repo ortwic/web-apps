@@ -52,9 +52,19 @@ export class DocumentStore<T extends Entity> implements DocumentContract<T> {
             return of();
         }
         return new Observable<T[]>((subscriber) =>
-            onSnapshot(collection(this.store!, this.path!), (snapshot) => {
-                subscriber.next(snapshot.docs.map((d) => (<T>{ id: d.id, ...d.data() })));
-            })
+            onSnapshot(
+                collection(this.store!, this.path!),
+                (snapshot) => {
+                    subscriber.next(snapshot.docs.map((d) => (<T>{ id: d.id, ...d.data() })));
+                },
+                (error) => {
+                    const reason = error instanceof Error ? error.message : String(error);
+                    showError( `Cannot read "${this.path}": ${reason}`);
+                    // Firestore ends the listener after an error. Complete instead of error, so
+                    // the last value stays and the next subscription starts a fresh listener.
+                    subscriber.complete();
+                }
+            )
         );
     }
 
