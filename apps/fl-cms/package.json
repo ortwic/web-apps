@@ -23,7 +23,7 @@
   ],
   "scripts": {
     "dev": "vite",
-    "fbem": "firebase emulators:start --only auth,firestore,storage --project=emulator --import firestore.local --export-on-exit",
+    "fbem": "node scripts/setup-localstore.mjs",
     "build": "pnpm test:once && vite build",
     "build:host": "pnpm build && pnpm host:prod",
     "build:icons": "node scripts/export-icons.mjs",
