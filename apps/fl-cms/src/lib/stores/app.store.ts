@@ -88,7 +88,9 @@ class FirebaseAppAdapter {
         if (this.app) {
             const auth = getAuth(this.app);
             if (!currentAuths.has(auth)) {
-                onAuthStateChanged(auth, this.setSufficientUser);
+                onAuthStateChanged(auth, (user) => this.setSufficientUser(user).catch((error) => {
+                    showError(`Could not read the user claims: ${error?.message ?? error}`, 10);
+                }));
                 if (this.authEmulated) {
                     connectAuthEmulator(auth, this.config.authDomain!, { disableWarnings: true });
                 }
