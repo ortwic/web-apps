@@ -2,7 +2,7 @@
     import { flip } from 'svelte/animate';
     import { push } from '@keenmate/svelte-spa-router';
     import json from 'json5';
-    import { Observable, switchMap } from 'rxjs';
+    import { combineLatest, map, Observable, switchMap } from 'rxjs';
     import Toolbar from '../ui/Toolbar.svelte';
     import PopupMenu from '../ui/PopupMenu.svelte';
     import { currentClientUser$ } from '../../stores/app.store';
@@ -16,8 +16,15 @@
     export let path: string;
     export let rootPath = '/page';
 
-    const document$ =  contentService$.pipe(switchMap(s => s.document));
-    const content$ =  contentService$.pipe(switchMap(s => s.content));
+    /**
+     * Service, document and content as one consistent snapshot.
+     * Emits only when all parts are available, so the template never sees a partial state.
+     */
+    const view$ = contentService$.pipe(
+        switchMap((service) => combineLatest([service.document, service.content]).pipe(
+            map(([doc, content]) => doc ? { service, doc, content } : undefined)
+        ))
+    );
 
     let currentIndex: number | undefined;
     let addSectionMenu: PopupMenu, editSectionMenu: PopupMenu;
@@ -44,34 +51,35 @@
 </header>
 
 <section class="content-64">
-    {#if $document$ && $content$}
-        <Section open={!$content$.length} value={$document$} title="Details of {$contentService$?.name}"
-            property={{ dataType: 'map', properties: $contentService$.properties }} type="details"
-            on:changed={({ detail }) => $contentService$.update($document$, detail)}>
+    {#if $view$}
+        {@const { service, doc, content } = $view$}
+        <Section open={!content.length} value={doc} title="Details of {service.name}"
+            property={{ dataType: 'map', properties: service.properties }} type="details"
+            on:changed={({ detail }) => service.update(doc, detail)}>
             <span slot="commands">
-                <button class="icon clear" disabled={disabled || !$contentService$.hasContentDefinition} title="Add section"
+                <button class="icon clear" disabled={disabled || !service.hasContentDefinition} title="Add section"
                     on:click={(ev) => showPopupMenu(ev, 'add', 0)}>
                     <i class="bx bx-plus"></i>
                 </button>
             </span>
         </Section>
         
-        {#each $content$ as { type, value, __id }, i (__id ?? json.stringify({ type, value }))}
+        {#each content as { type, value, __id }, i (__id ?? json.stringify({ type, value }))}
         <div animate:flip={{ duration: 300 }}>
-        {#if value !== null && $contentService$.types[type]}
-        <Section {value} {type} property={$contentService$.types[type]} {disabled}
-            on:changed={({ detail }) => $contentService$.section(i).update($document$, detail)}>
+        {#if value !== null && service.types[type]}
+        <Section {value} {type} property={service.types[type]} {disabled}
+            on:changed={({ detail }) => service.section(i).update(doc, detail)}>
             <span slot="commands">
                 <button class="icon clear" {disabled} title="Add section"
                     on:click={(ev) => showPopupMenu(ev, 'add', i)}>
                     <i class="bx bx-plus"></i>
                 </button>
                 <button class="icon clear" {disabled} title="Move up"
-                    on:click={() => $contentService$.section(i).moveUp($document$)}>
+                    on:click={() => service.section(i).moveUp(doc)}>
                     <i class="bx bx-up-arrow"></i>
                 </button>
                 <button class="icon clear" {disabled} title="Move down"
-                    on:click={() => $contentService$.section(i).moveDown($document$)}>
+                    on:click={() => service.section(i).moveDown(doc)}>
                     <i class="bx bx-down-arrow"></i>
                 </button>
                 <button class="icon clear" {disabled} title="Edit section"
@@ -89,7 +97,7 @@
         <PopupMenu bind:this={editSectionMenu}>
             <div class="small popup-menu no-wrap y-flex">
                 <button class="btn" {disabled} 
-                    on:click={() => currentIndex !== undefined && $contentService$.section(currentIndex).remove($document$)}>
+                    on:click={() => currentIndex !== undefined && service.section(currentIndex).remove(doc)}>
                     <span class="emphasis"><i class="bx bx-trash"></i> remove</span>
                 </button>
             </div>
@@ -98,9 +106,9 @@
         <PopupMenu bind:this={addSectionMenu}>
             <div class="small popup-menu y-flex">
                 <div class="center emphasis" style="margin:.4em .8em">&mdash; Add &mdash;</div>
-                {#each Object.keys($contentService$.types) as type}
+                {#each Object.keys(service.types) as type}
                     <button class="btn" {disabled} 
-                        on:click={() => currentIndex !== undefined && $contentService$.section(currentIndex).insert(type, $document$)}>
+                        on:click={() => currentIndex !== undefined && service.section(currentIndex).insert(type, doc)}>
                         <span class="emphasis"> {type}</span>
                     </button>
                 {/each}

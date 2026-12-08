@@ -337,3 +337,23 @@ Pro Komponente:
   PopupMenu (Öffnen/Klick außerhalb), CodeEditor in Config.
 - Nicht im Browser geprüft: Eingabe in `Input` (Dokument ist ohne Login deaktiviert), `DropZone`, `TagEditor`, `TermsOfUseDialog`, Login.
 - Das Tabulator-Paket ist laut Ortwin irrelevant und wird nicht migriert.
+
+### 06.12.2026: Laufzeitfehler aus dem manuellen Test (echtes Firebase)
+
+- `Document.svelte`: `Cannot read properties of undefined (reading 'properties')`. Ursache vermutlich ein Rennen: `contentService$` ist kalt
+  (3 Abonnements: `$contentService$`, `document$`, `content$`), `document$`/`content$` können vor `$contentService$` Werte liefern
+  (gecachte Daten, Schema lädt asynchron). Nicht aus der Rune-Umstellung entstanden; im Fake nicht reproduzierbar. Fix: `{#if $contentService$ && ...}`.
+  Offen: `contentService$` in `Page.svelte` per `shareReplay` teilen, damit nur eine `ContentService`-Instanz existiert.
+- `each_key_duplicate` in `SectionCards.svelte`: `withKey` bildete den Schlüssel aus dem Inhalt; gleiche Einträge (z. B. zwei leere Strings)
+  ergaben doppelte Schlüssel. Fix: eindeutige Schlüssel mit Zähler-Suffix, Test in `input.helper.spec.ts`.
+
+### 06.12.2026: Ein Stream pro Ansicht statt mehrerer Abonnements im Template
+
+- Auslöser: `Cannot read properties of undefined (reading 'properties')` in `Document.svelte` und `... (reading 'slice')` beim Laden der Tabelle
+  (`Collection.svelte`). Ursache beider: mehrere unabhängige, kalte `$x$`-Abonnements, die zu verschiedenen Zeiten Werte liefern.
+- `Document.svelte`: `view$` (`{ service, doc, content }`) per `switchMap` + `combineLatest`; ein Abonnement, ein konsistenter Snapshot.
+  Der Guard `{#if $contentService$ && ...}` entfällt.
+- `Collection.svelte`: `tableConfig$` (`{ columns, persistenceID }`) per `combineLatest`; die Tabelle wird erst erzeugt, wenn beides vorliegt.
+  Damit ist auch `persistenceID` beim ersten Erzeugen gesetzt.
+- Im Fake mit 1,5 s verzögertem Schema ließ sich das Rennen weder vorher noch nachher nachstellen; geprüft ist nur: keine Regression
+  (alle Routen, Expand, Modal, PopupMenu, CodeEditor). Echtes Firebase muss es bestätigen.

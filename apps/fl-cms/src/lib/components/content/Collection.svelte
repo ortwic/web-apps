@@ -3,7 +3,7 @@
     import yaml from 'js-yaml';
     import { onDestroy } from 'svelte';
     import { push } from '@keenmate/svelte-spa-router';
-    import { firstValueFrom, map, Observable, of, shareReplay, switchMap } from 'rxjs';
+    import { combineLatest, firstValueFrom, map, Observable, of, shareReplay, switchMap } from 'rxjs';
     import { createTable, appendColumnSelectorMenu } from '@web-apps/svelte-tabulator';
     import type { CellComponent, ColumnComponent, Options, TableView } from '@web-apps/svelte-tabulator';
     import { createDefault } from '../../utils/content.helper';
@@ -90,6 +90,11 @@
             }
         ]
     })));
+    // columns and persistence id are needed together to create the table, so they are emitted as one value
+    const tableConfig$ = combineLatest([columnDefs$, persistenceID$]).pipe(
+        map(([columns, persistenceID]) => ({ columns, persistenceID })),
+        shareReplay(shared)
+    );
     const currentColumns = writable<ColumnComponent[]>([]);
 
     /**
@@ -209,16 +214,16 @@
 {:then schema}
 <Loading title="datasource" isLoading={$isLoading$} overlay={initialized}>
     <section use:fitToViewportHeight>
-        {#if $documents$}
+        {#if $documents$ && $tableConfig$}
         <CollectionImport bind:showSelectFile={showImportDialog} on:confirmed={({ detail }) => importDocuments(detail)}>
             <!-- on path change columns must be invalidated to keep them in sync -->
-            {#key $columnDefs$}
+            {#key $tableConfig$}
             <div id="table" use:createTable={{
                 ...options,
                 idField,            
-                columns: $columnDefs$,
+                columns: $tableConfig$.columns,
                 data$: documents$,
-                persistenceID: $persistenceID$, 
+                persistenceID: $tableConfig$.persistenceID, 
                 groupByLabel: 'Group by',
                 onInit: tableInit,
                 onError: (err) => showError(`${err}`)
