@@ -478,8 +478,8 @@ importers:
         specifier: ^3.4.4
         version: 3.4.4
       rxjs:
-        specifier: ^7.8.1
-        version: 7.8.1
+        specifier: ^7.8.2
+        version: 7.8.2
       svelte:
         specifier: ^5.0.0
         version: 5.60.2

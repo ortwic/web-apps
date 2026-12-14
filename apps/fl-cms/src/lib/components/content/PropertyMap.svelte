@@ -198,14 +198,4 @@
         grid-template-columns: 1fr 2fr;
         gap: 1rem;
     }
-
-    .grid > .colspan {
-        grid-column: 1 / span 2;
-    }
-
-    .indent {
-        padding: 0.6em 0;
-        text-indent: 0.6em;
-        border-left: 0.4em solid var(--color-bg-1);
-    }
 </style>

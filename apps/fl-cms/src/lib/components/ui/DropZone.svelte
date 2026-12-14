@@ -56,6 +56,7 @@
 </script>
 
 <div
+    role="group"
     title="Drop file here to import data"
     class:is-over={isOver}
     ondragover={(e) => e.preventDefault()}

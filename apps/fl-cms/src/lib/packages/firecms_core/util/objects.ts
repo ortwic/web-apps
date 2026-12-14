@@ -147,7 +147,7 @@ export function removePropsIfExisting(source: any, comparison: any) {
             if (isObject(res[key]) && isObject(comparison[key])) {
                 res[key] = removePropsIfExisting(res[key], comparison[key]);
             } else if (res[key] === comparison[key]) {
-                isArray(res) ? res.splice(key, 1) : delete res[key];
+                isArray(res) ? res.splice(Number(key), 1) : delete res[key];
             }
         }
     });

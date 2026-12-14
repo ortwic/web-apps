@@ -92,16 +92,6 @@
 </Expand>
 
 <style lang="scss">
-    .card {
-        background-color: var(--color-bg-2);
-        border: 1px solid var(--color-bg-0);
-        padding: .2em .4em;
-
-        .overlay {
-            background-color: transparent;
-        }
-    }
-
     .commands {
         padding-right: .2em;
     }

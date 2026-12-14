@@ -36,7 +36,7 @@
           <span class="current" aria-current="page">{rootLabel}</span>
         {/if}
         {#if segments.length}
-          <span class="sep" aria-hidden>{separator}</span>
+          <span class="sep" aria-hidden="true">{separator}</span>
         {/if}
       </li>
     {/if}
@@ -52,7 +52,7 @@
         {/if}
 
         {#if i < segments.length - 1}
-          <span class="sep" aria-hidden>{separator}</span>
+          <span class="sep" aria-hidden="true">{separator}</span>
         {/if}
       </li>
     {/each}

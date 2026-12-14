@@ -59,7 +59,7 @@ describe('arrayToNestedRecord', () => {
     });
 
     it('should return empty object when array is undefined', () => {
-        const result = arrayToNestedRecord(undefined, 'key', ['de', 'en']);
+        const result = arrayToNestedRecord<Record<'key', string>, 'key'>(undefined, 'key', ['de', 'en']);
         
         expect(result).toEqual({});
     });
@@ -215,7 +215,7 @@ describe('objectToIterableArray', () => {
             };
             
             const array = objectToIterableArray(original, ['de', 'en'], 'key');
-            const result = arrayToNestedRecord(array as any, 'key', ['de', 'en']);
+            const result = arrayToNestedRecord(array as Record<'key', string>[], 'key', ['de', 'en']);
             
             expect(result).toEqual(original);
         });
@@ -227,7 +227,7 @@ describe('objectToIterableArray', () => {
             };
             
             const array = objectToIterableArray(original, 'value', 'key');
-            const result = arrayToRecord(array as any, 'key', 'value');
+            const result = arrayToRecord(array as Record<'key' | 'value', string>[], 'key', 'value');
             
             expect(result).toEqual(original);
         });

@@ -69,7 +69,7 @@ export class DocumentStore<T extends Entity> implements DocumentContract<T> {
     }
 
     countDocuments(): Observable<number> {
-        const ref = collection(this.store, this.path);
+        const ref = collection(this.store!, this.path!);
         return collectionCount(ref).pipe(shareReplay(1));
     }
 
@@ -115,7 +115,7 @@ export class DocumentStore<T extends Entity> implements DocumentContract<T> {
     }
     
     private createQuery<T extends DocumentData>(...constraints: QueryConstraint[]): Query<T> {
-        const items = collection(this.store, this.path) as CollectionReference<T>;
+        const items = collection(this.store!, this.path!) as CollectionReference<T>;
         return query<T, DocumentData>(items, ...constraints);
     }
     
@@ -146,7 +146,7 @@ export class DocumentStore<T extends Entity> implements DocumentContract<T> {
                 }
 
                 const dataWithoutNullValues = omitUndefinedFields(data);
-                const docRef = doc(this.store!, this.path, data.id);
+                const docRef = doc(this.store!, this.path!, data.id);
                 batch.set(docRef, dataWithoutNullValues, { merge: MERGE_DEFAULT });
                 return dataWithoutNullValues;
             });
@@ -168,7 +168,7 @@ export class DocumentStore<T extends Entity> implements DocumentContract<T> {
             const batch = writeBatch(this.store);
 
             ids.forEach((id) => {
-                const docRef = doc(this.store!, this.path, id);
+                const docRef = doc(this.store!, this.path!, id);
                 batch.delete(docRef);                
             });
 
