@@ -9,7 +9,7 @@ The migration to Svelte 5 is complete in the code. Keep only what further work n
 - Change only what was requested. Do not change behaviour, no incidental refactoring.
 - If a check gets worse than before: stop and report, do not adapt tests.
 - Do not touch `apps/random-spa`. `apps/song-repo` is no longer needed.
-- `packages/svelte-tabulator` is not migrated.
+- `packages/svelte-tabulator` should be moved into fl-cms at some point in the future. But that is part of a bigger discussion whether to keep the mono-repo web-apps.
 
 ## Conventions
 
@@ -19,7 +19,7 @@ The migration to Svelte 5 is complete in the code. Keep only what further work n
 - Buttons without visible text have a `title`.
 - State and streams run through RxJS. Derived streams get `shareReplay` (central instances `refCount: false`,
   Firestore listeners `refCount: true`; `currentStorage$` deliberately `true`). `BehaviorSubject` stays private.
-- "Add new entry" with an existing ID overwriting fields with defaults is by design (creator's responsibility).
+- "Add new entry" with an existing ID overwriting fields with defaults is by design (creator's responsibility). But it is a good idea to inform the user about an existing ID in the dialog. (visual feedback)
 - One combined stream per view instead of several subscriptions in the template.
 - The UI does not modify stored data itself, it shows what comes back from the store.
 
