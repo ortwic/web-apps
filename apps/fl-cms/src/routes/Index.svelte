@@ -8,16 +8,17 @@
     import { createSchemaStore } from '../lib/stores/db/firestore.helper';
     import Modal from '../lib/components/ui/Modal.svelte';
     import SelectCollection from '../lib/components/schema/SelectCollection.svelte';
+    import { preventDefault } from "../lib/utils/event.helper";
 
     const schemaStore$ = createSchemaStore();
     const schemas$ = $schemaStore$.collections$;
 
-    $: disabled = !$currentClientUser$;
+    const disabled = $derived(!$currentClientUser$);
 
-    let showSelectCollection = false;
-    let currentSubScheme!: Collection;
-    $: currentSubSchemePath = currentSubScheme?.pathSegments?.[0] || '';
-    let pathInput: HTMLInputElement;
+    let showSelectCollection = $state(false);
+    let currentSubScheme = $state.raw<Collection>();
+    const currentSubSchemePath = $derived(currentSubScheme?.pathSegments?.[0] || '');
+    let pathInput = $state<HTMLInputElement>();
 
     onMount(() => {
         if (!$currentClientUser$) {
@@ -26,8 +27,8 @@
     })
 
     async function add() {
-        const path = pathInput.validity.valid && pathInput.value;
-        if (!path) {
+        const path = pathInput?.validity.valid && pathInput.value;
+        if (!pathInput || !path) {
             return showWarn('Invalid collection name');
         }
         const exists = $schemas$.some((item) => item.path === path);
@@ -70,19 +71,19 @@
         {#each $schemas$ as item, i}
             <div class="flex-center item emphasis">
                 <div class="actions">
-                    <a role="button" class="icon clear" href="#/config/{item.path}" title="config {item.path}" 
-                        use:link={`/config/${item.path}`} on:click|preventDefault={() => {}}>
+                    <a role="button" class="icon clear" href="#/config/{item.path}" title="config {item.path}"
+                        use:link={`/config/${item.path}`}>
                         <i class="bx bx-edit"></i>
                     </a>
                     <button {disabled} class="clear" title="delete {item.path}" 
-                        on:click|preventDefault={() => remove(item)}>
+                        onclick={preventDefault(() => remove(item))}>
                         <i class="bx bx-trash"></i>
                     </button>
                 </div>
                 {#if item.parent}
-                <!-- svelte-ignore a11y-click-events-have-key-events -->
+                <!-- svelte-ignore a11y_click_events_have_key_events -->
                 <a role="button" href="/page/{item.path}" tabindex={i} title="select {item.path}" 
-                    on:click|preventDefault={() => select(item)} class="nav link flex-center pointer">
+                    onclick={preventDefault(() => select(item))} class="nav link flex-center pointer">
                     <h2>{item.path}</h2>
                     <span>
                         <i class="bx bx-list-ul"></i>
@@ -102,12 +103,12 @@
             <div class="actions"><br/></div>
             <input {disabled}
                 type="text" pattern="[\w\/]+"
-                on:keydown={(e) => e.key === 'Enter' && add()}
+                onkeydown={(e) => e.key === 'Enter' && add()}
                 bind:this={pathInput}
                 placeholder="New collection"
             />
             <br/>
-            <button title="Add new" disabled={disabled || !pathInput?.value} class="clear" on:click={add}>
+            <button title="Add new" disabled={disabled || !pathInput?.value} class="clear" onclick={add}>
                 <i class="bx bx-plus"></i>
             </button>
         </div>
@@ -115,7 +116,7 @@
 </section>
 
 <Modal open={showSelectCollection} width="14em" onclose={() => (showSelectCollection = false)}>
-    {#if showSelectCollection}
+    {#if showSelectCollection && currentSubScheme}
     <SelectCollection item={currentSubScheme} path={currentSubSchemePath} />
     {/if}
 </Modal>

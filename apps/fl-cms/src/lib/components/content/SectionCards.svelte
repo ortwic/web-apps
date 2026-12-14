@@ -1,7 +1,6 @@
-<script lang="ts">
-    import { createEventDispatcher } from "svelte";
+<script lang="ts" generics="T extends CMSType">
     import { flip } from "svelte/animate";
-    import type { AnyProperty, Properties } from "../../packages/firecms_core/types/properties.simple";
+    import type { AnyProperty, CMSType, Properties } from "../../packages/firecms_core/types/properties.simple";
     import type { SectionType } from "../../models/content.type";
     import type { UpdateArgs } from "../../models/schema.type";
     import { arrayPropertyToMapProperty, defaultValueByType, isArrayProperty, isBlockSetProperty, mergeObject } from "../../utils/content.helper";
@@ -10,18 +9,20 @@
     import PopupMenu from '../ui/PopupMenu.svelte';
     import Section from "./Section.svelte";
 
-    type T = $$Generic<CMSType>;
-    export let title = '';
-    export let items: T[];
-    export let property: AnyProperty;
-    export let disabled = false;
-    
-    const dispatch = createEventDispatcher<{ changed: UpdateArgs<T[]> }>();
-    let addElementMenu: PopupMenu;
-    
-    $: repeatProperty = isArrayProperty(property) && property.of;
-    $: blockSetProperties = isBlockSetProperty(property) && property.oneOf?.properties;
+    interface Props {
+        title?: string;
+        items: T[];
+        property: AnyProperty;
+        disabled?: boolean;
+        onchanged?: (args: UpdateArgs<T[]>) => void;
+    }
 
+    let { title = '', items, property, disabled = false, onchanged }: Props = $props();
+
+    let addElementMenu = $state<PopupMenu>();
+
+    const repeatProperty = $derived(isArrayProperty(property) && property.of);
+    const blockSetProperties = $derived(isBlockSetProperty(property) && property.oneOf?.properties);
     function resolveProperty(item: any): AnyProperty {
         const record = blockSetProperties as Properties<any>;
         if (isTyped(item) && record && record[item.type]) {
@@ -35,26 +36,26 @@
         return typeof item === 'object' && 'type' in item && 'value' in item;
     }
 
+    // `items` is never modified here: the view only shows what comes back from the store,
+    // so that a change which was not saved does not look like it was.
     function addElement(event: MouseEvent, type?: string) {
         if (items) {
             if (blockSetProperties) {
                 if (type !== undefined) {
                     const prop = resolveProperty({ type, value: null });
                     const value = defaultValueByType(prop) as T;
-                    items = [...items, { type, value, __id: Date.now() } as T];
-                    changed(items);
+                    changed([...items, { type, value, __id: Date.now() } as unknown as T]);
                 } else {
-                    addElementMenu.showPopupMenu(event);
+                    addElementMenu?.showPopupMenu(event);
                 }
             } else {
                 const prop = resolveProperty({ type, value: null });
                 const value = defaultValueByType(prop) as T;
                 if (typeof value === 'object') {
-                    items = [...items, { ...value, __id: Date.now() }];
+                    changed([...items, { ...value, __id: Date.now() }]);
                 } else {
-                    items = [...items, value];
+                    changed([...items, value]);
                 }
-                changed(items);
             }
         }
     }
@@ -62,32 +63,32 @@
     function updateElement({ data }: UpdateArgs<T>, index: number, type?: string) {
         if (items) {
             if (type && blockSetProperties) {
-                const value = mergeObject(items[index].value, data);
-                items = items.toSpliced(index, 1, { type, value } as T);
-                changed(items);
+                const value = mergeObject((items[index] as SectionType).value, data);
+                changed(items.toSpliced(index, 1, { type, value } as unknown as T));
             } else {
                 const value = mergeObject(items[index], data) as T;
-                items = items.toSpliced(index, 1, value);
-                changed(items);
+                changed(items.toSpliced(index, 1, value));
             }
         }
     }
 
     function removeElement(index: number) {
         if (items) {
-            items = items.toSpliced(index, 1);
-            changed(items);
+            changed(items.toSpliced(index, 1));
         }
     }
 
-    function swap(i: number, j: number) {
-        items.swap(i, j);
-        changed([...items]);
+    function swap(from: number, to: number) {
+        if (items && to >= 0 && to < items.length) {
+            const next = items.toSpliced(from, 1, items[to]);
+            next[to] = items[from];
+            changed(next);
+        }
     }
 
     function changed(data: T[], merge = true) {
         if (data !== undefined && data !== null) {
-            dispatch('changed', { data, merge });
+            onchanged?.({ data, merge });
         }
     }
 </script>
@@ -99,47 +100,51 @@
         {#each withKey(items) as { item, key }, i (key)}
         <div class="card" animate:flip={{ duration: 300 }}>
             {#if isTyped(item)}
-            <Section value={item.value} {disabled} {title} 
+            <Section value={item.value as CMSType} {disabled} {title} 
                 property={resolveProperty(item)} type={item.type}
-                on:changed={({ detail }) => updateElement(detail, i, item.type)}>
-                <div slot="commands">
+                onchanged={(args) => updateElement(args, i, item.type)}>
+                {#snippet commands()}
+                <div>
                     <button class="icon clear" {disabled} title="Move up"
-                        on:click={() => swap(i, i - 1)}>
+                        onclick={() => swap(i, i - 1)}>
                         <i class="bx bx-up-arrow"></i>
                     </button>
                     <button class="icon clear" {disabled} title="Move down"
-                        on:click={() => swap(i, i + 1)}>
+                        onclick={() => swap(i, i + 1)}>
                         <i class="bx bx-down-arrow"></i>
                     </button>
-                    <button class="icon clear" {disabled} on:click={() => removeElement(i)}>
+                    <button title="Remove" class="icon clear" {disabled} onclick={() => removeElement(i)}>
                         <i class="bx bx-x"></i>
                     </button>
                 </div>
+                {/snippet}
             </Section>
             {:else}
             <Section value={item} {disabled} {title} 
                 property={resolveProperty(item)} type="#{i + 1}"
-                on:changed={({ detail }) => updateElement(detail, i)}>
-                <div slot="commands">
+                onchanged={(args) => updateElement(args, i)}>
+                {#snippet commands()}
+                <div>
                     <button class="icon clear" {disabled} title="Move up"
-                        on:click={() => swap(i, i - 1)}>
+                        onclick={() => swap(i, i - 1)}>
                         <i class="bx bx-up-arrow"></i>
                     </button>
                     <button class="icon clear" {disabled} title="Move down"
-                        on:click={() => swap(i, i + 1)}>
+                        onclick={() => swap(i, i + 1)}>
                         <i class="bx bx-down-arrow"></i>
                     </button>
-                    <button class="icon clear" {disabled} on:click={() => removeElement(i)}>
+                    <button title="Remove" class="icon clear" {disabled} onclick={() => removeElement(i)}>
                         <i class="bx bx-x"></i>
                     </button>
                 </div>
+                {/snippet}
             </Section>
             {/if}
         </div>
         {/each}
         <div class="card new y-flex">
             <span></span>
-            <button class="icon clear" {disabled} on:click={(ev) => addElement(ev)}>
+            <button title="Add element" class="icon clear" {disabled} onclick={(ev) => addElement(ev)}>
                 <i class="bx bx-plus"></i>
             </button>
             <span></span>
@@ -151,7 +156,7 @@
     <div class="small popup-menu y-flex" title="Add a new element">
         <div class="center emphasis" style="margin:.4em .8em">&mdash; Add &mdash;</div>
         {#each Object.keys(arrayPropertyToMapProperty(property)) as type}
-            <button class="btn" {disabled} on:click={(ev) => addElement(ev, type)}>
+            <button class="btn" {disabled} onclick={(ev) => addElement(ev, type)}>
                 <span class="emphasis"> {type}</span>
             </button>
         {/each}

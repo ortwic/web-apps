@@ -1,15 +1,24 @@
 <script lang="ts">
     import { link } from "@keenmate/svelte-spa-router";
+    import { untrack } from "svelte";
     import { map } from "rxjs";
     import type { Collection } from "../../models/schema.type";
     import Modal from "../ui/Modal.svelte";
     import Toolbar from "../ui/Toolbar.svelte";
     import { createDocumentStore } from "../../stores/db/firestore.helper";
 
-    export let item: Collection;
-    export let path: string;
-    let lastSelectedId = '';
-    const contentStore$ = createDocumentStore(path);
+    import SelectCollection from "./SelectCollection.svelte";
+    import { preventDefault } from "../../utils/event.helper";
+
+    interface Props {
+        item: Collection;
+        path: string;
+    }
+
+    let { item, path }: Props = $props();
+
+    let lastSelectedId = $state('');
+    const contentStore$ = createDocumentStore(untrack(() => path));
     const navigation$ = $contentStore$.documents$.pipe(
         map(documents => documents.map(d => navigationInfo(d.id)))
     );
@@ -35,15 +44,15 @@
     {#each $navigation$ as nav}
     {#if nav.nested}
     <li>
-        <!-- svelte-ignore a11y-interactive-supports-focus -->
-        <!-- svelte-ignore a11y-click-events-have-key-events -->
-        <!-- svelte-ignore a11y-missing-attribute -->
-        <a role="button" on:click|preventDefault={() => lastSelectedId = nav.id} class="pointer">
+        <!-- svelte-ignore a11y_interactive_supports_focus -->
+        <!-- svelte-ignore a11y_click_events_have_key_events -->
+        <!-- svelte-ignore a11y_missing_attribute -->
+        <a role="button" onclick={preventDefault(() => lastSelectedId = nav.id)} class="pointer">
             {nav.id}
         </a>
         <Modal open={lastSelectedId === nav.id} width="{nav.path.length + 4}em" onclose={() => (lastSelectedId = '')}>
             {#if lastSelectedId === nav.id}
-            <svelte:self {item} path={nav.path} />
+            <SelectCollection {item} path={nav.path} />
             {/if}
         </Modal>
     </li>

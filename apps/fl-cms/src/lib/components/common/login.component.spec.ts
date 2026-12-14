@@ -1,5 +1,5 @@
 import { vi, describe, it, expect, beforeEach } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/svelte';
+import { screen, fireEvent, waitFor } from '@testing-library/svelte';
 
 // signIn behaves like the real one: the user is set while the login is still pending
 vi.mock('../../stores/app.store', async () => {
@@ -21,13 +21,14 @@ vi.mock('../../stores/app.store', async () => {
 
 import { currentClientUser$ } from '../../stores/app.store';
 import LoginHost from '../../../tests/stubs/LoginHost.svelte';
+import { renderRune } from '../../../tests/render';
 
 describe('Login', () => {
     beforeEach(() => (currentClientUser$ as any).set(null));
 
     it('calls onlogin although the login replaces the Login component', async () => {
         const onlogin = vi.fn();
-        render(LoginHost, { props: { onlogin } });
+        renderRune(LoginHost as any, { onlogin });
 
         await fireEvent.click(screen.getByRole('button'));
 

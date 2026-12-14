@@ -41,7 +41,7 @@
     {#if open}
     {#if closable}
     <div class="header x-flex-full">
-        <button class="clear" onclick={closeModal}>
+        <button title="Close" class="clear" onclick={closeModal}>
             <i class="bx bx-x clear"></i>
         </button>
     </div>

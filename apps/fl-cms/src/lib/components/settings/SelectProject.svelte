@@ -3,8 +3,12 @@
 
     const { settings$ } = settingsStore;
 
-    export let disabled = false;
-    export let width = '6rem';
+    interface Props {
+        disabled?: boolean;
+        width?: string;
+    }
+
+    let { disabled = false, width = '6rem' }: Props = $props();
 
     function selectProject(ev: Event) {
         const target = ev.target as HTMLSelectElement;
@@ -15,7 +19,7 @@
 </script>
 
 <select style:width={width} {disabled} name="config" 
-    value={$settings$.selectedProjectId} on:change={selectProject}>
+    value={$settings$.selectedProjectId} onchange={selectProject}>
     {#each Object.entries($settings$.firebaseConfigs) as [value, config]}
         <option {value}>{value}</option>
     {/each}

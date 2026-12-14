@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { createEventDispatcher } from "svelte";
+    import { untrack } from "svelte";
     import { BehaviorSubject } from "rxjs";
     import Modal from "../ui/Modal.svelte";
     import Toolbar from "../ui/Toolbar.svelte";
@@ -7,17 +7,23 @@
     import { confirmed } from "../../utils/input.helper";
     import MediaBrowser from "./MediaBrowser.svelte";
 
-    export let path: string | undefined;
-    export let value = '';
-    export let name = '';
-    export let open = false;
+    interface Props {
+        path: string | undefined;
+        value?: string | null;
+        name?: string;
+        open?: boolean;
+        onselect?: (file: StorageFile) => void;
+        onremove?: () => void;
+        onclose?: () => void;
+    }
 
-    const dispatch = createEventDispatcher<{ select: StorageFile; remove: void; close: void }>();
-    const urlSubject = new BehaviorSubject(path ?? '');
+    let { path, value = '', name = '', open = false, onselect, onremove, onclose }: Props = $props();
+
+    const urlSubject = new BehaviorSubject(untrack(() => path) ?? '');
     const url$ = urlSubject.asObservable();
 </script>
 
-<Modal {open} onclose={() => dispatch('close')}>
+<Modal {open} onclose={() => onclose?.()}>
     <div class="x-grid">
         {#if value}
         <img src="{value}" class="preview" alt="{name}" />
@@ -26,19 +32,19 @@
         {/if}
         <span class="y-grid">
             <Toolbar width="100%">
-                <button class="icon clear" title="Remove" on:click={() => dispatch('remove')}>
+                <button class="icon clear" title="Remove" onclick={() => onremove?.()}>
                     <i class="bx bx-trash"></i>
                 </button>
                 {#snippet title()}
                 <span>Select image from library</span>
                 {/snippet}
             </Toolbar>
-            <textarea title="Image URL" on:keyup={(ev) => confirmed(ev) && dispatch('remove')}>{value}</textarea>
+            <textarea title="Image URL" onkeyup={(ev) => confirmed(ev) && onremove?.()}>{value}</textarea>
         </span>
         <div class="colspan">
             <MediaBrowser path={url$} 
-                on:fileSelect={({ detail }) => dispatch('select', detail)}
-                on:folderChange={({ detail: url }) => urlSubject.next(url)} />
+                onfileselect={(file) => onselect?.(file)}
+                onfolderchange={(url) => urlSubject.next(url)} />
         </div>
     </div>
 </Modal>

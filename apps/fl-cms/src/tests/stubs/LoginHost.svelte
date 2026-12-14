@@ -3,7 +3,8 @@
     import Login from '../../lib/components/common/Login.svelte';
     import { currentClientUser$ } from '../../lib/stores/app.store';
 
-    export let onlogin: () => void;
+
+    let { onlogin }: { onlogin: () => void } = $props();
 </script>
 
 {#if $currentClientUser$}

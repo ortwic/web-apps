@@ -17,8 +17,8 @@
 
 <MediaBrowser
     {path}
-    on:folderChange={({ detail }) => push(`/media/${detail}`)}
-    on:fileSelect={({ detail }) => (preview = detail)}
+    onfolderchange={(folder) => push(`/media/${folder}`)}
+    onfileselect={(file) => (preview = file)}
 />
 
-<ImagePreview src={preview?.url} name={preview?.name} />
+<ImagePreview src={preview?.url} name={preview?.name} onclose={() => (preview = undefined)} />

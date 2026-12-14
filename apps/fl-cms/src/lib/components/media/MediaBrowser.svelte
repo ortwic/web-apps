@@ -1,6 +1,7 @@
 <script lang="ts">
-    import { createEventDispatcher, tick } from "svelte";
-    import { combineLatest, of, switchMap, tap } from "rxjs";
+    import { tick, untrack } from "svelte";
+    import { combineLatest, map, of, startWith, switchMap } from "rxjs";
+    import type { Observable } from "rxjs";
     import type { StorageFile, StorageItem } from "../../models/storage.type";
     import { currentClientUser$ } from "../../stores/app.store";
     import { currentStorage$ } from "../../stores/storage/storage.service";
@@ -12,38 +13,42 @@
     import ImagePreview from "./ImagePreview.svelte";
     import MediaList from "./MediaList.svelte";
     import MediaGrid from "./MediaGrid.svelte";
-
-    $: disabled = !$currentClientUser$;
-    $: items = $items$;
-
-    export let path = of('');
+    import { preventDefault } from "../../utils/event.helper";
 
     type ViewMode = 'list' | 'grid';
-    type EventArgs = { folderChange: string; fileSelect: StorageFile; };
 
-    const dispatch = createEventDispatcher<EventArgs>();
+    interface Props {
+        path?: Observable<string>;
+        onfolderchange?: (path: string) => void;
+        onfileselect?: (file: StorageFile) => void;
+    }
 
-    let viewMode: ViewMode = 'list';
-    let preview: StorageFile | undefined;
-    let upload: HTMLInputElement;
-    let prompt: HTMLInputElement;
-    let promptVisible = false;
-    let isLoading = true;
+    let { path = of(''), onfolderchange, onfileselect }: Props = $props();
 
-    const items$ = combineLatest([
-        currentStorage$,
-        path.pipe(tap(() => isLoading = true))
-    ]).pipe(
-        switchMap(([storage, path]) => storage.listAll(path)),
-        tap(() => isLoading = false)
+    const disabled = $derived(!$currentClientUser$);
+
+    let viewMode = $state<ViewMode>('list');
+    let preview = $state.raw<StorageFile | undefined>();
+    let upload = $state<HTMLInputElement>();
+    let prompt = $state<HTMLInputElement>();
+    let promptVisible = $state(false);
+
+    // items and loading state come as one value, so the stream never has to write component state
+    const listing$ = combineLatest([currentStorage$, untrack(() => path)]).pipe(
+        switchMap(([storage, path]) => storage.listAll(path).pipe(
+            map((items) => ({ items, isLoading: false })),
+            startWith({ items: [] as StorageItem[], isLoading: true })
+        ))
     );
+    const items = $derived($listing$?.items ?? []);
+    const isLoading = $derived($listing$?.isLoading ?? true);
 
     async function folderClicked(path: string) {
-        dispatch('folderChange', path);
+        onfolderchange?.(path);
     }
 
     async function fileClicked(item: StorageItem) {
-        dispatch('fileSelect', await withUrl(item));
+        onfileselect?.(await withUrl(item));
     }
 
     async function withUrl(item: StorageItem): Promise<StorageFile> {
@@ -79,12 +84,14 @@
 
     function selectFile() {
         // ensure onchange fires for same file again
-        upload.value = '';
-        upload.click();
+        if (upload) {
+            upload.value = '';
+            upload.click();
+        }
     }
 
     async function uploadFile() {
-        if (upload.files?.length) {
+        if (upload?.files?.length) {
             const file = upload.files[0];
             await $currentStorage$.uploadFile($path, file);
         }
@@ -95,17 +102,17 @@
     <Toolbar width="100%">
         <span class="no-wrap">
             <button {disabled} class="icon clear" title="Create folder"
-                on:click|preventDefault={showPrompt}>
+                onclick={preventDefault(showPrompt)}>
                 <i class="bx bx-folder-plus"></i>
             </button>
             <button {disabled} class="icon clear" title="Upload file"
-                on:click|preventDefault={selectFile}>
+                onclick={preventDefault(selectFile)}>
                 <i class="bx bx-upload"></i>
             </button>
             <button
                 class="icon clear"
                 title="Toggle to {viewMode === 'list' ? 'grid' : 'list'} view"
-                on:click={toggleViewMode}>
+                onclick={toggleViewMode}>
                 <i class="bx bx-{viewMode === 'list' ? 'grid-alt' : 'list-ul'}"></i>
             </button>
         </span>
@@ -125,22 +132,22 @@
         {#if viewMode === 'list'}
             <MediaList
                 {items}
-                on:folderClick={({ detail }) => folderClicked(detail)}
-                on:fileClick={({ detail }) => fileClicked(detail)}
-                on:previewClick={({ detail }) => previewClicked(detail)}
-                on:deleteClick={({ detail }) => deleteClicked(detail)} />
+                onfolderclick={folderClicked}
+                onfileclick={fileClicked}
+                onpreviewclick={previewClicked}
+                ondeleteclick={deleteClicked} />
         {:else}
             <MediaGrid
                 {items}
-                on:folderClick={({ detail }) => folderClicked(detail)}
-                on:fileClick={({ detail }) => fileClicked(detail)}
-                on:previewClick={({ detail }) => previewClicked(detail)}
-                on:deleteClick={({ detail }) => deleteClicked(detail)} />
+                onfolderclick={folderClicked}
+                onfileclick={fileClicked}
+                onpreviewclick={previewClicked}
+                ondeleteclick={deleteClicked} />
         {/if}
     </Loading>
 </section>
 
-<ImagePreview src={preview?.url} name={preview?.name} />
+<ImagePreview src={preview?.url} name={preview?.name} onclose={() => preview = undefined} />
 
 <Modal open={promptVisible} width="12em" onclose={() => promptVisible = false}>
     <p>
@@ -151,10 +158,10 @@
         type="text"
         bind:this={prompt}
         placeholder="Folder name"
-        on:keyup={(ev) => confirmed(ev) && createFolder(ev)} />
+        onkeyup={(ev) => confirmed(ev) && createFolder(ev)} />
 </Modal>
 
-<input type="file" bind:this={upload} on:change={uploadFile} accept="image/*" />
+<input type="file" bind:this={upload} onchange={uploadFile} accept="image/*" />
 
 <style lang="scss">
 

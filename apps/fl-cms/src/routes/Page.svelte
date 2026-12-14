@@ -58,7 +58,8 @@
 
 {#if $pathInfo$?.type === 'Collection'}
     <List schema$={schema$} {documentStore$}>
-        <span slot="commands">
+        {#snippet commands()}
+        <span>
             <a
                 role="button"
                 href="/config/{$pathInfo$.schemaPath}"
@@ -69,10 +70,12 @@
                 <i class="bx bx-wrench"></i>
             </a>
         </span>
+        {/snippet}
     </List>
 {:else if $pathInfo$?.type === 'Document'}
     <Details {contentService$} path={`${$pathInfo$.path}/${$pathInfo$.id}`}>
-        <span slot="commands">
+        {#snippet commands()}
+        <span>
             <a
                 role="button"
                 href="/config/{$pathInfo$.schemaPath}"
@@ -89,6 +92,7 @@
             </button>
             {/if}
         </span>
+        {/snippet}
     </Details>
 
     <PopupMenu bind:this={selectCollectionMenu}>

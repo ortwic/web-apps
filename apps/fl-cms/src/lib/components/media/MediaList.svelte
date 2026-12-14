@@ -1,17 +1,16 @@
 <script lang="ts">
-    import { createEventDispatcher } from "svelte";
     import type { StorageItem } from "../../models/storage.type";
+    import { preventDefault } from "../../utils/event.helper";
 
-    export let items: StorageItem[] = [];
+    interface Props {
+        items?: StorageItem[];
+        onfolderclick?: (path: string) => void;
+        onfileclick?: (item: StorageItem) => void;
+        onpreviewclick?: (item: StorageItem) => void;
+        ondeleteclick?: (item: StorageItem) => void;
+    }
 
-    type EventArgs = {
-        folderClick: string;
-        fileClick: StorageItem;
-        previewClick: StorageItem;
-        deleteClick: StorageItem;
-    };
-
-    const dispatch = createEventDispatcher<EventArgs>();
+    let { items = [], onfolderclick, onfileclick, onpreviewclick, ondeleteclick }: Props = $props();
 </script>
 
 <div class="grid">
@@ -19,18 +18,18 @@
     {#if item.type !== 'file'}
     <span class="no-wrap colspan">
         <i class="bx bx-{item.type === 'virtual' ? 'folder-plus' : 'folder'}"></i> 
-        <a href="#/" on:click|preventDefault={() => dispatch('folderClick', item.path)}>{item.name}</a>
+        <a href="#/" onclick={preventDefault(() => onfolderclick?.(item.path))}>{item.name}</a>
     </span>
     {:else}
     <span class="no-wrap">
         <i class="bx bx-file"></i> 
-        <a href="#/" on:click|preventDefault={() => dispatch('fileClick', item)}> {item.name}</a>
+        <a href="#/" onclick={preventDefault(() => onfileclick?.(item))}> {item.name}</a>
     </span>
     <span>
-        <button class="icon clear" on:click|preventDefault={async () => dispatch('previewClick', item)}>
+        <button title="Preview" class="icon clear" onclick={preventDefault(() => onpreviewclick?.(item))}>
             <i class="bx bx-search"></i>
         </button>
-        <button class="icon clear" on:click|preventDefault={() => dispatch('deleteClick', item)}>
+        <button title="Delete" class="icon clear" onclick={preventDefault(() => ondeleteclick?.(item))}>
             <i class="bx bx-trash"></i>
         </button>
     </span>

@@ -65,6 +65,6 @@
     on:change={({ detail }) => handleChange(detail['value'])}/>
 
 <ImageSelectDialog open={showImageSelector} path={mediaPath}
-    on:select={({ detail: item }) => finishSelection(storeUrl ? item.url : item.path)}
-    on:close={() => finishSelection('')} />
+    onselect={(item) => finishSelection(storeUrl ? item.url : item.path)}
+    onclose={() => finishSelection('')} />
 {/if}

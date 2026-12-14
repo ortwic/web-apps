@@ -34,7 +34,7 @@ export function prepareColumnDefinitions<T>(schema: Collection | null, options: 
 
     function actionColumns<T>(options: ColumnOptions<T>): ColumnDefinition[] {
         return options.actions?.map((item, i) => {
-            const { label, disabled, action, menu } = item as MenuObject<CellComponent>;
+            const { label, disabled, action, menu, title } = item as MenuObject<CellComponent> & { title?: string };
             return {
                 field: `__action_${i}`,
                 title: '',
@@ -51,6 +51,7 @@ export function prepareColumnDefinitions<T>(schema: Collection | null, options: 
                         button.classList.add('icon', 'clear');
                         button.disabled = typeof disabled === 'function' ? disabled(cell) : disabled ?? false;
                         button.innerHTML = `${label}`;
+                        button.title = title ?? '';
                         button.addEventListener('click', (ev) => action(ev, cell));
                         return button;
                     }

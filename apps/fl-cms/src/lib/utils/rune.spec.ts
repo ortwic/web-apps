@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest';
-import { render } from '@testing-library/svelte';
 import { push } from '@keenmate/svelte-spa-router';
 import RuneHost from '../../tests/stubs/RuneHost.svelte';
+import { renderRune } from '../../tests/render';
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 50));
 
@@ -13,7 +13,7 @@ describe('fromRune', () => {
 
     it('emits the current value right away and then every change', async () => {
         const values: string[] = [];
-        render(RuneHost, { onValue: (value: string) => { values.push(value); } });
+        renderRune(RuneHost as any, { onValue: (value: string) => { values.push(value); } });
 
         expect(values).toEqual(['/start']);
 
@@ -29,7 +29,7 @@ describe('fromRune', () => {
 
     it('does not emit twice for an unchanged value', async () => {
         const values: string[] = [];
-        render(RuneHost, { onValue: (value: string) => { values.push(value); } });
+        renderRune(RuneHost as any, { onValue: (value: string) => { values.push(value); } });
 
         await push('/start');
         await settle();
@@ -39,7 +39,7 @@ describe('fromRune', () => {
 
     it('stops emitting after the component is destroyed', async () => {
         const values: string[] = [];
-        const { unmount } = render(RuneHost, { onValue: (value: string) => { values.push(value); } });
+        const { unmount } = renderRune(RuneHost as any, { onValue: (value: string) => { values.push(value); } });
         unmount();
 
         await push('/other');

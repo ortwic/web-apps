@@ -1,6 +1,7 @@
 <script lang="ts">
     import type { Snippet } from 'svelte';
     import { showError } from '../../stores/notification.store';
+    import { preventDefault } from "../../utils/event.helper";
 
     interface Props {
         accept?: string[];
@@ -58,9 +59,9 @@
     title="Drop file here to import data"
     class:is-over={isOver}
     ondragover={(e) => e.preventDefault()}
-    ondragenter={(e) => { e.preventDefault(); handleDragEnter(); }}
-    ondragleave={(e) => { e.preventDefault(); handleDragLeave(); }}
-    ondrop={(e) => { e.preventDefault(); handleDrop(e); }}
+    ondragenter={preventDefault(handleDragEnter)}
+    ondragleave={preventDefault(handleDragLeave)}
+    ondrop={preventDefault(handleDrop)}
 >
     {@render children?.()}
     {#if isOver}

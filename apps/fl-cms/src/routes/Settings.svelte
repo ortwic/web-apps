@@ -11,8 +11,8 @@
     import FirebaseConfigEditForm from '../lib/components/settings/FirebaseConfigEditForm.svelte';
     import TermsOfUseDialog from '../lib/components/common/TermsOfUseDialog.svelte'; 
     
-    $: themeIcon = $colorScheme === 'light' ? 'bx-moon' : 'bx-sun';
-    let disabled = !settingsStore.anySettings();
+    const themeIcon = $derived($colorScheme === 'light' ? 'bx-moon' : 'bx-sun');
+    let disabled = $state(!settingsStore.anySettings());
 
     function returnUrl() {
         return querystring()?.split('=')[1] ?? '/';
@@ -36,13 +36,13 @@
         {:else}
         <Login onlogin={() => push(returnUrl())} />
         {/if}
-        <button on:click={() => push('/')} disabled={!$appAdapter$.validConfig}>
+        <button onclick={() => push('/')} disabled={!$appAdapter$.validConfig}>
             <i class="bx bxs-grid"></i> Index
         </button>
-        <button on:click={() => push('/media')} disabled={!$appAdapter$.validConfig}>
+        <button onclick={() => push('/media')} disabled={!$appAdapter$.validConfig}>
             <i class="bx bx-folder-open"></i> Media
         </button>
-        <button class="" title="Switch Theme" on:click={() => toggleTheme()}>
+        <button class="" title="Switch Theme" onclick={() => toggleTheme()}>
             <i class="bx {themeIcon}"></i> {$colorScheme === 'light' ? 'Dark' : 'Light'}
         </button>
     </p>
