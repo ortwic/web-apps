@@ -1,26 +1,30 @@
 <script lang="ts">
-    import { createEventDispatcher } from 'svelte';
+    import { untrack } from 'svelte';
     import { of } from "rxjs";
     import yaml from 'js-yaml';
     import { createTable, Tabulator, type CellComponent, type ColumnDefinition, type TableView } from "@web-apps/svelte-tabulator";
     import type { CMSType } from '../../packages/firecms_core/types/properties.simple';
-    import { currentClientUser } from "../../stores/app.store";
+    import { currentClientUser$ } from "../../stores/app.store";
     import { arrayToNestedRecord, arrayToRecord, objectToIterableArray } from "../../utils/content.helper";
     import Expand from "../ui/Expand.svelte";
     import { showError } from '../../stores/notification.store';
 
-    export let record: Record<string, string | Record<string, string>>;
-    export let columns: boolean | string[];
-    export let title: string;
+    interface Props {
+        record: Record<string, string | Record<string, string>>;
+        columns: boolean | string[];
+        title: string;
+        onupdate?: (map: Record<string, CMSType>) => void;
+    }
 
-    $: disabled = !$currentClientUser;
+    let { record, columns, title, onupdate }: Props = $props();
+
+    const disabled = $derived(!$currentClientUser$);
     
-    let addElementButton: HTMLButtonElement;
-    const dispatch = createEventDispatcher<{ update: Record<string, CMSType> }>();
-    
+    let addElementButton = $state<HTMLButtonElement>();
+
     const KEY_NAME = 'key';
     const VAL_NAME = 'value';
-    const data$ = of(objectToIterableArray(record, Array.isArray(columns) ? columns : VAL_NAME, KEY_NAME));
+    const data$ = of(untrack(() => objectToIterableArray(record, Array.isArray(columns) ? columns : VAL_NAME, KEY_NAME)));
     const column = (field: string, definition: Partial<ColumnDefinition> = {}): ColumnDefinition => ({ 
         field,
         title: field,
@@ -61,7 +65,7 @@
     }
 
     function init({ table }: TableView) {
-        addElementButton.addEventListener('click', () => addElement(table));
+        addElementButton?.addEventListener('click', () => addElement(table));
     }
 
     async function addElement(table: Tabulator) {
@@ -75,6 +79,7 @@
         const div = document.createElement('div');
         const button = document.createElement('button');
         button.classList.add('icon', 'clear');
+        button.title = 'Remove element';
         button.innerHTML = `<i class="bx bx-trash"></i>`;
         button.addEventListener('click', () => {
             cell.getRow().delete();
@@ -97,18 +102,20 @@
         const map = Array.isArray(columns) 
             ? arrayToNestedRecord(data, KEY_NAME, columns)
             : arrayToRecord(data, KEY_NAME, VAL_NAME);
-        dispatch('update', map);
+        onupdate?.(map);
     }
 
 </script>
 
 <Expand>
-    <span slot="header" class="x-flex-full">
+    {#snippet header()}
+    <span class="x-flex-full">
         <span class="emphasis no-wrap center">{title}</span>
         <button bind:this={addElementButton} class="icon clear" {disabled} title="Add element">
             <i class="bx bx-plus"></i>
         </button>
     </span>
+    {/snippet}
     <div class="input">
         <div use:createTable={{
             idField: KEY_NAME,

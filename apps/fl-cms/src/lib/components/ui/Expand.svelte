@@ -1,30 +1,36 @@
 <script lang="ts">
-    import { createEventDispatcher } from 'svelte';
+    import type { Snippet } from 'svelte';
     import collapse from 'svelte-collapse';
 
-    export let open = true;
-    export let duration = 0.2;
-    export let easing = 'ease';
-
-    const dispatch = createEventDispatcher<{ open: void; close: void }>()
-
-    function handleToggle () {
-        open = !open
-        dispatch(open ? 'open' : 'close')
+    interface Props {
+        open?: boolean;
+        duration?: number;
+        easing?: string;
+        onopen?: () => void;
+        onclose?: () => void;
+        header?: Snippet;
+        children?: Snippet;
     }
 
-</script> 
+    let { open = $bindable(true), duration = 0.2, easing = 'ease', onopen, onclose, header, children }: Props = $props();
+
+    function handleToggle () {
+        open = !open;
+        (open ? onopen : onclose)?.();
+    }
+</script>
+ 
 
 <div class='card' class:open aria-expanded={open}>
     <span class="small card-header grid">
-        <button type="button" class="clear" on:click={handleToggle}>
+        <button title={open ? 'Collapse' : 'Expand'} type="button" class="clear" onclick={handleToggle}>
             <i class="bx bx-{open ? 'down' : 'right'}-arrow"></i>
         </button>
-        <slot name='header'/>
+        {@render header?.()}
     </span>
 
     <div class='card-body' use:collapse={{open, duration, easing}}>
-        <slot />
+        {@render children?.()}
     </div>
 
 </div>

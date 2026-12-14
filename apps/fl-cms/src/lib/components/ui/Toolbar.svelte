@@ -1,19 +1,27 @@
 <script lang="ts">
-    export let width: string = 'auto';
-    export let showNav = false;
+    import type { Snippet } from 'svelte';
+
+    interface Props {
+        width?: string;
+        showNav?: boolean;
+        children?: Snippet;
+        title?: Snippet;
+    }
+
+    let { width = 'auto', showNav = false, children, title }: Props = $props();
 </script>
 
 <section class="toolbar x-flex-full" style:width>
     <span class="corner">
         {#if showNav}
-        <button title="Back" disabled={!history.length} class="icon clear" on:click={() => history.back()}>
+        <button title="Back" disabled={!history.length} class="icon clear" onclick={() => history.back()}>
             <i class="bx bx-arrow-back"></i>
         </button>
         {/if}
-        <slot />
+        {@render children?.()}
     </span>
     <h2 class="emphasis">
-        <slot name="title" />
+        {@render title?.()}
     </h2>
     <span class="corner"></span>
 </section>

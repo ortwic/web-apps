@@ -1,18 +1,17 @@
 <script lang="ts">
-    import { createEventDispatcher } from "svelte";
     import type { StorageItem } from "../../models/storage.type";
     import { fileUrl } from "../../directives/file-url.action";
+    import { preventDefault } from "../../utils/event.helper";
 
-    export let items: StorageItem[] = [];
+    interface Props {
+        items?: StorageItem[];
+        onfolderclick?: (path: string) => void;
+        onfileclick?: (item: StorageItem) => void;
+        onpreviewclick?: (item: StorageItem) => void;
+        ondeleteclick?: (item: StorageItem) => void;
+    }
 
-    type EventArgs = {
-        folderClick: string;
-        fileClick: StorageItem;
-        previewClick: StorageItem;
-        deleteClick: StorageItem;
-    };
-
-    const dispatch = createEventDispatcher<EventArgs>();
+    let { items = [], onfolderclick, onfileclick, onpreviewclick, ondeleteclick }: Props = $props();
 
     const IMAGE_EXTENSIONS = new Set(['jpg', 'jpeg', 'png', 'gif', 'webp', 'svg', 'avif']);
 
@@ -21,8 +20,8 @@
         return IMAGE_EXTENSIONS.has(ext);
     }
 
-    $: folders = items.filter(i => i.type !== 'file');
-    $: files = items.filter(i => i.type === 'file');
+    const folders = $derived(items.filter(i => i.type !== 'file'));
+    const files = $derived(items.filter(i => i.type === 'file'));
 </script>
 
 <div class="media-grid-wrapper">
@@ -31,7 +30,7 @@
             {#each folders as folder (folder.path)}
                 <li class="folder-row">
                     <i class="bx bx-{folder.type === 'virtual' ? 'folder-plus' : 'folder'}"></i>
-                    <a href="#/" on:click|preventDefault={() => dispatch('folderClick', folder.path)}>
+                    <a href="#/" onclick={preventDefault(() => onfolderclick?.(folder.path))}>
                         {folder.name}
                     </a>
                 </li>
@@ -46,7 +45,7 @@
                     <button
                         class="tile-preview"
                         title="Select {file.name}"
-                        on:click|preventDefault={() => dispatch('fileClick', file)}>
+                        onclick={preventDefault(() => onfileclick?.(file))}>
                         {#if isImage(file.name)}
                             <img use:fileUrl={file.path}
                                 alt={file.name}
@@ -62,11 +61,11 @@
                         <span class="tile-name" title={file.name}>{file.name}</span>
                         <span class="tile-actions">
                             <button class="icon clear" title="Preview"
-                                on:click|preventDefault={() => dispatch('previewClick', file)}>
+                                onclick={preventDefault(() => onpreviewclick?.(file))}>
                                 <i class="bx bx-search"></i>
                             </button>
                             <button class="icon clear" title="Delete"
-                                on:click|preventDefault={() => dispatch('deleteClick', file)}>
+                                onclick={preventDefault(() => ondeleteclick?.(file))}>
                                 <i class="bx bx-trash"></i>
                             </button>
                         </span>

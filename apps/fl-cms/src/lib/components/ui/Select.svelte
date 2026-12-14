@@ -1,15 +1,17 @@
 <script lang="ts">
-    import { createEventDispatcher } from "svelte";
     import type { EnumValueConfig, EnumValues } from "../../packages/firecms_core/types/properties.simple";
 
-    export let id = '';
-    export let value: string;
-    export let options: EnumValues | undefined;
-    export let disabled = false;
+    interface Props {
+        id?: string;
+        value: string;
+        options: EnumValues | undefined;
+        disabled?: boolean;
+        onchanged?: (value: string) => void;
+    }
 
-    const dispatch = createEventDispatcher<{ changed: string }>();
+    let { id = '', value, options, disabled = false, onchanged }: Props = $props();
 
-    $: normalizedOptions = Array.isArray(options) 
+    const normalizedOptions = $derived(Array.isArray(options) 
         ? <EnumValueConfig[]>options.map(item => ({ 
             id: item.id ?? item, 
             label: item.label ?? item 
@@ -17,15 +19,15 @@
         : options && Object.entries(options).map(([id, item]) => ({ 
             id, 
             label: typeof item === 'string' ? item : item.label
-        })) || [];
-    
+        })) || []);
+
     function change(ev: Event & { currentTarget: HTMLSelectElement; }) {
-        dispatch('changed', ev.currentTarget.value);
+        onchanged?.(ev.currentTarget.value);
     }
 </script>
 
 
-<select {id} {disabled} {value} on:change={(ev) => change(ev)}>
+<select {id} {disabled} {value} onchange={change}>
     {#each normalizedOptions as { id, label }}
     <option value="{id}">{label}</option>
     {/each}

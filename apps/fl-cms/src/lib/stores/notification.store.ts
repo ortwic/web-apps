@@ -1,4 +1,4 @@
-import { writable } from 'svelte/store';
+import { BehaviorSubject } from 'rxjs';
 
 type NotificationType = 'info' | 'warn' | 'error';
 type Message = {
@@ -6,30 +6,25 @@ type Message = {
     type: NotificationType;
 };
 
-export const messageStack = (() => {
-    const { subscribe, update } = writable<Message[]>([]);
+export function createMessageStack() {
+    const items = new BehaviorSubject<Message[]>([]);
+
     return {
-        subscribe,
-        push: (...messages: Message[]) => update((items) => [...messages, ...items]),
-        pop: () => {
-            let popped: Message | null = null;
-            update((items) => {
-                if (items.length > 0) {
-                    popped = items[items.length - 1];
-                    return items.slice(0, -1);
-                } else {
-                    return items;
-                }
-            });
-            return popped ?? null;
+        messages$: items.asObservable(),
+        push: (...messages: Message[]) => items.next([...messages, ...items.value]),
+        pop: (): Message | null => {
+            const current = items.value;
+            if (current.length > 0) {
+                items.next(current.slice(0, -1));
+                return current[current.length - 1];
+            }
+            return null;
         },
-        exists: (value: Message) => {
-            let result = false;
-            subscribe((items) => (result = items.some((item) => item.message === value.message)));
-            return result;
-        }
+        exists: (value: Message) => items.value.some((item) => item.message === value.message)
     };
-})();
+}
+
+export const messageStack = createMessageStack();
 
 function show(message: Message, timeoutSec = 2) {
     if (!messageStack.exists(message)) {

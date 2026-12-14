@@ -1,5 +1,5 @@
-<script lang="ts">
-    import { createEventDispatcher } from "svelte";
+<script lang="ts" generics="T extends CMSType">
+    import type { Snippet } from 'svelte';
     import type { AnyProperty, CMSType, StringProperty } from '../../packages/firecms_core/types/properties.simple';
     import type { UpdateArgs } from "../../models/schema.type";
     import CodeEditor from '../ui/CodeEditor.svelte';
@@ -11,15 +11,19 @@
     import PropertyMap from "./PropertyMap.svelte";
     import SectionCards from './SectionCards.svelte';
 
-    type T = $$Generic<CMSType>;
-    export let open = true;
-    export let title = '';
-    export let type: string | undefined;
-    export let value: T;
-    export let property: AnyProperty;
-    export let disabled = false;
+    interface Props {
+        open?: boolean;
+        title?: string;
+        type: string | undefined;
+        value: T;
+        property: AnyProperty;
+        disabled?: boolean;
+        onchanged?: (args: UpdateArgs<any>) => void;
+        commands?: Snippet;
+    }
 
-    const dispatch = createEventDispatcher<{ changed: UpdateArgs<T> }>();
+    let { open = true, title = '', type, value, property, disabled = false, onchanged, commands }: Props = $props();
+
     const keyValueProperty: Record<string, StringProperty> = { key: { dataType: "string" }, value: { dataType: "string" } };
 
     function getProperties(prop: AnyProperty): Record<string, AnyProperty> {
@@ -38,47 +42,49 @@
 
     function changed<U>(data: U, merge = true) {
         if (data !== undefined && data !== null) {
-            dispatch('changed', { data, merge });
+            onchanged?.({ data, merge });
         }
     }
 
 </script>
 
 <Expand {open}>
-    <span slot="header" class="x-flex-full">
+    {#snippet header()}
+    <span class="x-flex-full">
         <span class="clear small emphasis">{title || type}</span>
         <div class="commands">
-            <slot name="commands"></slot>
+            {@render commands?.()}
         </div>
     </span>
+    {/snippet}
     <div class="section">
         {#if typeof value === 'string' && isMarkdown(property)}
-        <MarkdownEditor {value} placeholder={type} disabled="{disabled || property.editable === false}"
-            on:changed={({ detail }) => changed(detail)} />
+        <MarkdownEditor {value} placeholder={type} disabled={disabled || property.editable === false}
+            onchanged={(detail) => changed(detail)} />
         {:else if typeof value === 'string' && isUrlProperty(property)}
-        <Input type="url" {value} placeholder={type} disabled="{disabled || property.editable === false}" 
-            on:changed={({ detail }) => changed(detail)} />
+        <Input type="url" {value} placeholder={type} disabled={disabled || property.editable === false} 
+            onchanged={(detail) => changed(detail)} />
         {:else if typeof value === 'string' && isFileType(property, 'image')}
-        <ImageSelect {value} alt={type} storage={property.storage} disabled="{disabled || property.editable === false}" 
-            on:changed={({ detail }) => changed(detail)} />
+        <ImageSelect {value} alt={type} storage={property.storage} disabled={disabled || property.editable === false} 
+            onchanged={(detail) => changed(detail)} />
         {:else if typeof value === 'string'}
-        <Input type="text" {value} placeholder={type} disabled="{disabled || property.editable === false}" 
-            on:changed={({ detail }) => changed(detail)} multiline={property?.dataType === 'string' ? property.multiline : false}/>
+        <Input type="text" {value} placeholder={type} disabled={disabled || property.editable === false} 
+            onchanged={(detail) => changed(detail)} multiline={property?.dataType === 'string' ? property.multiline : false}/>
         {:else if Array.isArray(value)}
         <SectionCards {property} items={value} 
-            on:changed={({ detail }) => changed(detail.data, detail.merge)}/>
+            onchanged={({ data, merge }) => changed(data, merge)}/>
         {:else if typeof value === 'object' && value !== null}
         <PropertyMap document={value} properties={getProperties(property)} 
-            on:update={({ detail }) => changed(detail.data, detail.merge)}/>
+            onupdate={({ data, merge }) => changed(data, merge)}/>
         {:else}
         <Expand>
-            <span slot="header" class="emphasis" title="Not implemented">
+            {#snippet header()}<span class="emphasis" title="Not implemented">
                 Missing '{property?.dataType}' for {typeof value} type
-            </span>
-            <CodeEditor {value} on:changed={({ detail }) => changed(detail, false)} />
+            </span>{/snippet}
+            <CodeEditor {value} onchanged={(detail) => changed(detail, false)} />
         </Expand>
         <Expand open={false}>
-            <span slot="header" class="emphasis">Details of '{property?.dataType}'</span>
+            {#snippet header()}<span class="emphasis">Details of '{property?.dataType}'</span>{/snippet}
             <CodeEditor value={property} />
         </Expand>
         {/if}
@@ -86,16 +92,6 @@
 </Expand>
 
 <style lang="scss">
-    .card {
-        background-color: var(--color-bg-2);
-        border: 1px solid var(--color-bg-0);
-        padding: .2em .4em;
-
-        .overlay {
-            background-color: transparent;
-        }
-    }
-
     .commands {
         padding-right: .2em;
     }

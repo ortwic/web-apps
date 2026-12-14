@@ -1,5 +1,5 @@
 import type { ColumnComponent, ColumnDefinition, MenuObject } from "tabulator-tables";
-import type { TableView } from "$lib/stores/table-view.store.js";
+import type { TableView } from "../table.action";
 
 const toggleVisibilityItem = (column: ColumnComponent): MenuObject<ColumnComponent> => {
     const label = document.createElement('span');

@@ -119,7 +119,7 @@ export function objectToIterableArray(
     record: Record<string, string | Record<string, string>>, 
     columns: string[] | string, 
     keyName = 'key'
-): Array<{}> {
+): Array<Record<string, unknown>> {
     return record ? Object.entries(record).reduce((acc, [key, value]) => {
         const row: Record<string, any> = { [keyName]: key };
         if (Array.isArray(columns) && typeof value === 'object') {
@@ -131,7 +131,7 @@ export function objectToIterableArray(
         }
         acc.push(row);
         return acc;
-    }, [] as Array<{}>) : [];
+    }, [] as Array<Record<string, unknown>>) : [];
 }
 
 export function mergeObject<T>(old: T, value: T) {

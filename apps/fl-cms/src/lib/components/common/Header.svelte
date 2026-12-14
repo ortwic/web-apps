@@ -1,19 +1,23 @@
 <script lang="ts">
-    import { derived } from 'svelte/store';
-    import { link, location, querystring } from "svelte-spa-router";
+    import { link, location, querystring } from "@keenmate/svelte-spa-router";
     import { settingsStore } from '../../stores/settings.store';
   
-    const pathStartsWith = derived(location, l => l.split('/').filter(Boolean).at(0));
+    const { settings$ } = settingsStore;
 
-    $: targetUrl = $querystring?.split('return=')[1] ?? '/';
-    $: targetIcon = targetUrl.length > 1 ? 'bx-arrow-back' : 'bxs-grid';
+    const pathStartsWith = $derived(location().split('/').filter(Boolean).at(0));
+    const targetUrl = $derived(querystring()?.split('return=')[1] ?? '/');
+    const targetIcon = $derived(targetUrl.length > 1 ? 'bx-arrow-back' : 'bxs-grid');
 </script>
 
 <header>
-    {#if $pathStartsWith !== 'settings' || !$settingsStore.selectedProjectId}
-        <a use:link href="/settings?return={$location}"><i class="bx bx-cog"></i></a>
+    {#if pathStartsWith !== 'settings' || !$settings$.selectedProjectId}
+        <a use:link href="/settings?return={location()}" title="Settings">
+            <i class="bx bx-cog"></i>
+        </a>
     {:else}
-        <a use:link href="{targetUrl}"><i class="bx {targetIcon}"></i></a>
+        <a use:link href="{targetUrl}" title="Back">
+            <i class="bx {targetIcon}"></i>
+        </a>
     {/if}
 </header>
 

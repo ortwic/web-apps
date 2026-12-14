@@ -1,15 +1,22 @@
 <script lang="ts">
     import json from 'json5';
     import { onMount } from 'svelte';
-    import { derived } from 'svelte/store';
-    import { querystring } from 'svelte-spa-router';
-    import { removeFirebaseConfig, saveFirebaseConfig, settingsStore } from '../../stores/settings.store';
+    import { map } from 'rxjs';
+    import { querystring } from '@keenmate/svelte-spa-router';
+    import { settingsStore } from '../../stores/settings.store';
     import type { AppConfig } from '../../stores/settings.type';
     import { showError, showInfo } from '../../stores/notification.store';
+    import { preventDefault } from "../../utils/event.helper";
 
-    export let disabled = false;
+    interface Props {
+        disabled?: boolean;
+    }
 
-    const currentFirebaseConfig = derived(settingsStore, (settings) => settings.firebaseConfigs[settings.selectedProjectId]);
+    let { disabled = false }: Props = $props();
+
+    const currentFirebaseConfig$ = settingsStore.settings$.pipe(
+        map((settings) => settings.firebaseConfigs[settings.selectedProjectId]),
+    );
     
     const placeholder = `const firebaseConfig = {
   "apiKey": "AIzaSy...DGo4k",
@@ -20,22 +27,24 @@
   "appId": "1:123456789:web:ec2e...94d0"
 };`;
 
-    let textInput = '';
-    let config: AppConfig | undefined;
+    let textInput = $state('');
+
+    const parsed = $derived(parseConfig(textInput));
+    const config = $derived(parsed.config);
+    const valid = $derived(!!config && 'apiKey' in config && 'authDomain' in config && 'projectId' in config);
 
     onMount(() => setConfigFromUrl());
 
     function setConfigFromUrl() {
-        if($querystring) {
-            const params = new URLSearchParams($querystring);
+        if (querystring()) {
+            const params = new URLSearchParams(querystring());
             const projectId = params.get('projectId');
             const apiKey = params.get('apiKey');
             const authDomain = params.get('authDomain') ?? `${projectId}.firebaseapp.com`;
             const databaseURL = params.get('databaseURL') ?? undefined;
             const storageBucket = params.get('storageBucket') ?? undefined;
             if (projectId && apiKey) {
-                config = { projectId, apiKey, authDomain, databaseURL, storageBucket };
-                setCurrentConfig(config);
+                setCurrentConfig({ projectId, apiKey, authDomain, databaseURL, storageBucket });
             }
         }
     }
@@ -44,17 +53,13 @@
         textInput = config?.projectId ? json.stringify(config, null, 2) : '';
     }
 
-    function validateJson(text: string) {
+    function parseConfig(text: string): { config?: AppConfig, failed?: boolean } {
         try {
             const configString = text?.match(/\{.+\}/s)?.at(0);
-            if (configString) {
-                config = json.parse<AppConfig>(configString);
-                return 'apiKey' in config && 'authDomain' in config && 'projectId' in config;
-            }
+            return { config: configString ? json.parse<AppConfig>(configString) : undefined };
         } catch {
-            showError('Invalid Firebase config');
-        } 
-        return false;
+            return { failed: true };
+        }
     }
 
     function share() {
@@ -68,20 +73,26 @@
 
     function save() {
         if (config?.projectId && valid) {
-            saveFirebaseConfig(config);
+            settingsStore.saveFirebaseConfig(config);
             showInfo(`Firebase config added for ${config.projectId}`);
         }
     }
 
     function remove() {
         if (config?.projectId) {
-            removeFirebaseConfig(config);
+            settingsStore.removeFirebaseConfig(config);
             textInput = '';
         }
     }
 
-    $: setCurrentConfig($currentFirebaseConfig);
-    $: valid = validateJson(textInput);
+    // runs before onMount, so that a config from the URL is not overwritten by the stored one
+    $effect.pre(() => setCurrentConfig($currentFirebaseConfig$));
+
+    $effect(() => {
+        if (parsed.failed) {
+            showError('Invalid Firebase config');
+        }
+    });
 </script>
 
 <form class="y-flex">
@@ -93,13 +104,13 @@
             Save <a href="https://firebase.google.com/docs/web/setup" target="_blank">Firebase</a> config by projectId
         </label>
         <span class="x-flex-full">
-            <button type="button" class="clear" on:click|preventDefault={share} disabled={!valid || disabled}>
+            <button title="Share" type="button" class="clear" onclick={preventDefault(share)} disabled={!valid || disabled}>
                 <i class="bx bx-share-alt"></i>
             </button>
-            <button type="button" class="clear" on:click|preventDefault={save} disabled={!valid || disabled}>
+            <button title="Save" type="button" class="clear" onclick={preventDefault(save)} disabled={!valid || disabled}>
                 <i class="bx bx-save"></i>
             </button>
-            <button type="button" class="clear" on:click|preventDefault={remove} disabled={!valid || disabled}>
+            <button title="Remove" type="button" class="clear" onclick={preventDefault(remove)} disabled={!valid || disabled}>
                 <i class="bx bx-trash"></i>
             </button>
         </span>

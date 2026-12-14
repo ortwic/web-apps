@@ -1,16 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import {
-    CONFIG_KEY,
-    DefaultAppSettings,
-    anySettings,
-    loadSettings,
-    removeFirebaseConfig,
-    saveFirebaseConfig,
-    saveSelectedProjectId,
-    settingsStore,
-} from './settings.store';
+import { CONFIG_KEY, DefaultAppSettings, settingsStore } from './settings.store';
 import type { AppConfig, AppSettings } from './settings.type';
-import { get } from 'svelte/store';
+import { firstValueFrom } from 'rxjs';
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -47,12 +38,12 @@ function readLocalStorage(): AppSettings {
 
 beforeEach(() => localStorage.clear());
 
-describe('loadSettings()', () => {
+describe('load()', () => {
     it('should return DefaultAppSettings when localStorage is empty', () => {
         // Arrange: localStorage is empty (cleared in beforeEach)
 
         // Act
-        const result = loadSettings();
+        const result = settingsStore.load();
 
         // Assert
         expect(result).toEqual(DefaultAppSettings);
@@ -67,7 +58,7 @@ describe('loadSettings()', () => {
         seedLocalStorage(stored);
 
         // Act
-        const result = loadSettings();
+        const result = settingsStore.load();
 
         // Assert
         expect(result).toEqual(stored);
@@ -79,7 +70,7 @@ describe('loadSettings()', () => {
         localStorage.setItem(CONFIG_KEY, json5Value);
 
         // Act & Assert: must not throw
-        expect(() => loadSettings()).not.toThrow();
+        expect(() => settingsStore.load()).not.toThrow();
     });
 
     it('should throw when localStorage contains invalid JSON5', () => {
@@ -88,7 +79,7 @@ describe('loadSettings()', () => {
 
         // Assert: documents current behavior — no error boundary exists yet.
         // If this test starts failing after a fix, update it to expect a fallback.
-        expect(() => loadSettings()).toThrow();
+        expect(() => settingsStore.load()).toThrow();
     });
 
     it('should return DefaultAppSettings when localStorage value is empty string', () => {
@@ -96,7 +87,7 @@ describe('loadSettings()', () => {
         localStorage.setItem(CONFIG_KEY, '');
 
         // Act
-        const result = loadSettings();
+        const result = settingsStore.load();
 
         // Assert: empty string is falsy → falls back to DefaultAppSettings
         expect(result).toEqual(DefaultAppSettings);
@@ -105,7 +96,7 @@ describe('loadSettings()', () => {
 
 describe('anySettings()', () => {
     it('should return false when localStorage is empty', () => {
-        expect(anySettings()).toBe(false);
+        expect(settingsStore.anySettings()).toBe(false);
     });
 
     it('should return true when settings exist in localStorage', () => {
@@ -113,7 +104,7 @@ describe('anySettings()', () => {
         seedLocalStorage(DefaultAppSettings);
 
         // Act & Assert
-        expect(anySettings()).toBe(true);
+        expect(settingsStore.anySettings()).toBe(true);
     });
 });
 
@@ -127,7 +118,7 @@ describe('saveSelectedProjectId()', () => {
         seedLocalStorage(initial);
 
         // Act
-        saveSelectedProjectId('new-project');
+        settingsStore.saveSelectedProjectId('new-project');
 
         // Assert
         expect(readLocalStorage().selectedProjectId).toBe('new-project');
@@ -143,21 +134,21 @@ describe('saveSelectedProjectId()', () => {
         seedLocalStorage(initial);
 
         // Act
-        saveSelectedProjectId('beta');
+        settingsStore.saveSelectedProjectId('beta');
 
         // Assert: configs untouched
         expect(readLocalStorage().firebaseConfigs).toEqual({ alpha: config });
     });
 
-    it('should update the Svelte store with the new settings', () => {
+    it('should publish the new settings to subscribers', async () => {
         // Arrange
         seedLocalStorage({ selectedProjectId: 'x', firebaseConfigs: {} });
 
         // Act
-        saveSelectedProjectId('y');
+        settingsStore.saveSelectedProjectId('y');
         
         // Assert: reactive layer notified
-        const result = get(settingsStore);
+        const result = await firstValueFrom(settingsStore.settings$);
         expect(result.selectedProjectId).toBe('y');
     });
 
@@ -166,7 +157,7 @@ describe('saveSelectedProjectId()', () => {
         seedLocalStorage({ selectedProjectId: 'old', firebaseConfigs: {} });
 
         // Act
-        const result = saveSelectedProjectId('new');
+        const result = settingsStore.saveSelectedProjectId('new');
 
         // Assert
         expect(result.selectedProjectId).toBe('new');
@@ -180,7 +171,7 @@ describe('saveFirebaseConfig()', () => {
         const config = makeConfig('new-project');
 
         // Act
-        saveFirebaseConfig(config);
+        settingsStore.saveFirebaseConfig(config);
 
         // Assert
         const saved = readLocalStorage();
@@ -199,7 +190,7 @@ describe('saveFirebaseConfig()', () => {
         const updated = { ...makeConfig('alpha'), apiKey: 'updated-key' };
 
         // Act
-        saveFirebaseConfig(updated);
+        settingsStore.saveFirebaseConfig(updated);
 
         // Assert: alpha overwritten, beta preserved
         const saved = readLocalStorage();
@@ -207,15 +198,15 @@ describe('saveFirebaseConfig()', () => {
         expect(saved.firebaseConfigs['beta']).toEqual(other);
     });
 
-    it('should update the Svelte store after saving', () => {
+    it('should update the settings stream after saving', async () => {
         // Arrange
         seedLocalStorage({ selectedProjectId: '', firebaseConfigs: {} });
 
         // Act
-        saveFirebaseConfig(makeConfig('p1'));
+        settingsStore.saveFirebaseConfig(makeConfig('p1'));
 
         // Assert
-        const result = get(settingsStore);
+        const result = await firstValueFrom(settingsStore.settings$);
         expect(result.selectedProjectId).toBe('p1');
         expect(result.firebaseConfigs['p1']).toBeTruthy();
     });
@@ -231,7 +222,7 @@ describe('removeFirebaseConfig()', () => {
         });
 
         // Act
-        removeFirebaseConfig(config);
+        settingsStore.removeFirebaseConfig(config);
 
         // Assert
         expect(readLocalStorage().firebaseConfigs['to-remove']).toBeUndefined();
@@ -247,7 +238,7 @@ describe('removeFirebaseConfig()', () => {
         });
 
         // Act
-        removeFirebaseConfig(beta);
+        settingsStore.removeFirebaseConfig(beta);
 
         // Assert: alpha is the only remaining key
         expect(readLocalStorage().selectedProjectId).toBe('alpha');
@@ -262,7 +253,7 @@ describe('removeFirebaseConfig()', () => {
         });
 
         // Act
-        removeFirebaseConfig(config);
+        settingsStore.removeFirebaseConfig(config);
 
         // Assert: fallback to '' — this is the critical edge case
         const saved = readLocalStorage();
@@ -270,7 +261,7 @@ describe('removeFirebaseConfig()', () => {
         expect(Object.keys(saved.firebaseConfigs)).toHaveLength(0);
     });
 
-    it('should update the Svelte store after removal', () => {
+    it('should update the settings stream after removal', async () => {
         // Arrange
         const config = makeConfig('to-remove');
         seedLocalStorage({
@@ -279,10 +270,10 @@ describe('removeFirebaseConfig()', () => {
         });
 
         // Act
-        removeFirebaseConfig(config);
+        settingsStore.removeFirebaseConfig(config);
 
         // Assert
-        const result = get(settingsStore);
+        const result = await firstValueFrom(settingsStore.settings$);
         expect(result.selectedProjectId).toBe('');
         expect(result.firebaseConfigs['to-remove']).toBeUndefined();
     });
@@ -298,7 +289,7 @@ describe('removeFirebaseConfig()', () => {
         });
 
         // Act
-        removeFirebaseConfig(beta);
+        settingsStore.removeFirebaseConfig(beta);
 
         // Assert: alpha and gamma intact
         const saved = readLocalStorage();

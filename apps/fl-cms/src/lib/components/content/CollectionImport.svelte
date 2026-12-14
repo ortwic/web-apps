@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { createEventDispatcher } from 'svelte';
+    import type { Snippet } from 'svelte';
     import type { Entity } from '../../models/schema.type';
     import { showError } from '../../stores/notification.store';
     import { parseDocument as parseDocs } from '../../utils/parse-doc.helper';
@@ -9,25 +9,34 @@
     import Toolbar from '../ui/Toolbar.svelte';
 
     const ACCEPTED_FORMATS = ['application/json', 'application/yaml', 'application/yml', 'text/yaml', 'text/yml'];
-    const dispatch = createEventDispatcher<{ confirmed: Entity[] }>();
+
+    interface Props {
+        onconfirmed?: (documents: Entity[]) => void;
+        children?: Snippet;
+    }
+
+    let { onconfirmed, children }: Props = $props();
     
     export function showSelectFile() {
         // ensure onchange fires for same file again
-        uploadInput.value = '';
-        uploadInput.click();
+        if (uploadInput) {
+            uploadInput.value = '';
+            uploadInput.click();
+        }
     }
 
-    let open = false;
-    let uploadInput: HTMLInputElement;
+    let open = $state(false);
+    let uploadInput = $state<HTMLInputElement>();
     let rawContent = '';
     let fileName = '';
-    let idFromKey = 'name';
-    let importData: Entity[] | null;
-    let importWarnings: string[] | undefined;
-    let errorMessage: string | undefined;
+    let idFromKey = $state('name');
+    // raw: the objects are handed over to Firestore and must not be proxies
+    let importData = $state.raw<Entity[] | null>(null);
+    let importWarnings = $state.raw<string[] | undefined>();
+    let errorMessage = $state<string | undefined>();
     
     async function handleImportClick() {
-        if (uploadInput.files?.length) {
+        if (uploadInput?.files?.length) {
             const file = uploadInput.files[0];
             showValidationDialog(await file.text(), file);
         }
@@ -58,7 +67,7 @@
         }
 
         try {
-            dispatch('confirmed', importData);
+            onconfirmed?.(importData);
         } catch (error: any) {
             showError("Failed to import documents:", error.message);
         } finally {
@@ -73,23 +82,23 @@
     }
 </script>
 
-<DropZone on:drop={({ detail: d }) => showValidationDialog(d.data, d.file)} accept={ACCEPTED_FORMATS}>
-    <slot></slot>
+<DropZone ondrop={(d) => showValidationDialog(d.data, d.file)} accept={ACCEPTED_FORMATS}>
+    {@render children?.()}
 </DropZone>
 
-<Modal {open} width="100%" on:close={close}>
+<Modal {open} width="100%" onclose={close}>
     {#if importData}
     <Toolbar>
-        <span slot="title">Import</span>
+        {#snippet title()}<span>Import</span>{/snippet}
         {#if errorMessage}
         <span>{errorMessage}</span>
         {:else}
-        <button on:click={importDocuments}>
+        <button onclick={importDocuments}>
             <i class="bx bx-check"></i> Confirm
         </button>
         <span title="Id from fields (multiple fields separated by comma)">
             <label for="idFromKey">Id from </label>
-            <input bind:value={idFromKey} type="text" on:change={processData} />
+            <input bind:value={idFromKey} type="text" onchange={processData} />
         </span>
         {/if}
     </Toolbar>
@@ -99,12 +108,12 @@
         {/each}
     {/if}
     <div class="input">
-        <CodeEditor value={importData} on:error={({ detail }) => errorMessage = detail} />
+        <CodeEditor value={importData} onerror={(detail) => errorMessage = detail} />
     </div>
     {/if}
 </Modal>
 
-<input type="file" bind:this={uploadInput} on:change="{handleImportClick}" 
+<input type="file" bind:this={uploadInput} onchange={handleImportClick} 
     accept=".json,.yaml,.yml,{ACCEPTED_FORMATS.join(',')}" />
 
 

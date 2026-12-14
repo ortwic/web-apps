@@ -1,23 +1,27 @@
 <script lang="ts">
-  import { createEventDispatcher } from 'svelte';
   import { normalizePath, trimSlashes } from '../../utils/string.helper';
 
-  const dispatch = createEventDispatcher();
+  interface Props {
+    path: string;
+    rootLabel?: string;
+    rootPath?: string;
+    separator?: string;
+    onnavigate?: (path: string) => void;
+  }
 
-  export let path: string;
-  export let rootLabel: string = 'Index';
-  export let rootPath: string = '';
-  export let separator: string = '/';
+  let { path, rootLabel = 'Index', rootPath = '', separator = '/', onnavigate }: Props = $props();
 
-  $: segments = normalizePath(path)?.split('/').filter(Boolean) ?? [];
+  const segments = $derived(normalizePath(path)?.split('/').filter(Boolean) ?? []);
 
   // build hrefs for each segment: accumulate with leading '/'
-  $: hrefs = segments.map((_, i) => `${rootPath}/${segments.slice(0, i + 1).map(encodeURIComponent).join('/')}`);
+  const hrefs = $derived(segments.map((_, i) => `${rootPath}/${segments.slice(0, i + 1).map(encodeURIComponent).join('/')}`));
 
-  function navigate(href: string) {
-      dispatch('navigate', trimSlashes(href));
+  function navigate(event: MouseEvent, href: string) {
+      event.preventDefault();
+      onnavigate?.(trimSlashes(href) ?? '');
   }
 </script>
+
 
 {#key path}
 <nav class="breadcrumb" aria-label="Breadcrumb">
@@ -25,14 +29,14 @@
     {#if rootLabel}
       <li class="crumb">
         {#if segments.length}
-          <a href="/" on:click|preventDefault={e => navigate('/')} aria-label="{rootLabel}">
+          <a href="/" onclick={e => navigate(e, '/')} aria-label="{rootLabel}">
             {rootLabel}
           </a>
         {:else}
           <span class="current" aria-current="page">{rootLabel}</span>
         {/if}
         {#if segments.length}
-          <span class="sep" aria-hidden>{separator}</span>
+          <span class="sep" aria-hidden="true">{separator}</span>
         {/if}
       </li>
     {/if}
@@ -40,7 +44,7 @@
     {#each segments as seg, i}
       <li class="crumb">
         {#if i < segments.length - 1}
-          <a href={hrefs[i]} on:click|preventDefault={e => navigate(hrefs[i])}>
+          <a href={hrefs[i]} onclick={e => navigate(e, hrefs[i])}>
             {@html decodeURIComponent(seg)}
           </a>
         {:else}
@@ -48,7 +52,7 @@
         {/if}
 
         {#if i < segments.length - 1}
-          <span class="sep" aria-hidden>{separator}</span>
+          <span class="sep" aria-hidden="true">{separator}</span>
         {/if}
       </li>
     {/each}

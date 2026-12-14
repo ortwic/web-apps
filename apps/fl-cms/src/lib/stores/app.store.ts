@@ -1,4 +1,4 @@
-import { derived, writable } from "svelte/store";
+import { BehaviorSubject, map, shareReplay } from "rxjs";
 import { getApps, initializeApp, type FirebaseApp, type FirebaseOptions } from "firebase/app";
 import type { Auth, User, UserCredential } from "firebase/auth";
 import { connectAuthEmulator, EmailAuthProvider, getAuth, GoogleAuthProvider, onAuthStateChanged, signInWithCredential, signInWithPopup, signOut } from "firebase/auth";
@@ -9,8 +9,8 @@ import { showError, showInfo, showWarn } from "./notification.store";
 import { settingsStore } from "./settings.store";
 import type { AppConfig, AppSettings } from "./settings.type";
 
-export const appStore = derived(settingsStore, (settings) => new FirebaseAppAdapter(settings));
-export const currentClientUser = writable<User | null>(null);
+const clientUser = new BehaviorSubject<User | null>(null);
+export const currentClientUser$ = clientUser.asObservable();
 
 const emulatedFirestores = new WeakSet<Firestore>();
 const emulatedStorages = new WeakSet<FirebaseStorage>();
@@ -88,7 +88,9 @@ class FirebaseAppAdapter {
         if (this.app) {
             const auth = getAuth(this.app);
             if (!currentAuths.has(auth)) {
-                onAuthStateChanged(auth, this.setSufficientUser);
+                onAuthStateChanged(auth, (user) => this.setSufficientUser(user).catch((error) => {
+                    showError(`Could not read the user claims: ${error?.message ?? error}`, 10);
+                }));
                 if (this.authEmulated) {
                     connectAuthEmulator(auth, this.config.authDomain!, { disableWarnings: true });
                 }
@@ -115,14 +117,14 @@ class FirebaseAppAdapter {
             const { claims } = await user.getIdTokenResult(false);
             if (!this.editRole || claims.role === this.editRole) {
                 showWarn(`Logged in as ${this.editRole ?? user.displayName}!`);
-                currentClientUser.set(user);
+                clientUser.next(user);
                 return;
             } 
             
             showError(`You are not an ${this.editRole}!
 Set role to "${this.editRole}" with set-admin script and this uid: ${user.uid}`, 10);
         }
-        currentClientUser.set(null);
+        clientUser.next(null);
     }
 
     private async signInToEmulator(auth: Auth): Promise<UserCredential> {
@@ -163,3 +165,8 @@ Set role to "${this.editRole}" with set-admin script and this uid: ${user.uid}`,
     }
 }
 
+// One shared adapter per settings change, no matter how many subscribers there are.
+export const appAdapter$ = settingsStore.settings$.pipe(
+    map((settings) => new FirebaseAppAdapter(settings)),
+    shareReplay({ bufferSize: 1, refCount: false }),
+);

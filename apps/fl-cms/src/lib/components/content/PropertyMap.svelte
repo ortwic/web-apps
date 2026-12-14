@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { createEventDispatcher } from 'svelte';
+    import type { Snippet } from 'svelte';
     import type { DocumentData } from 'firebase/firestore';
     import type { AnyProperty } from '../../packages/firecms_core/types/properties.simple';
     import type { UpdateArgs } from '../../models/schema.type';
@@ -10,7 +10,7 @@
         isBlockSetProperty,
         mergeObject,
     } from '../../utils/content.helper';
-    import { currentClientUser } from '../../stores/app.store';
+    import { currentClientUser$ } from '../../stores/app.store';
     import { timestampToIsoDate } from '../../stores/db/firestore.helper';
     import Expand from '../ui/Expand.svelte';
     import MarkdownEditor from '../ui/MarkdownEditor.svelte';
@@ -21,13 +21,18 @@
     import ImageSelect from './ImageSelect.svelte';
     import SectionCards from './SectionCards.svelte';
     import DynamicMap from './DynamicMap.svelte';
+    import PropertyMap from './PropertyMap.svelte';
 
-    export let document: DocumentData;
-    export let properties: Record<string, AnyProperty>;
+    interface Props {
+        document: DocumentData;
+        properties: Record<string, AnyProperty> | undefined;
+        onupdate?: (args: UpdateArgs) => void;
+        commands?: Snippet;
+    }
 
-    const dispatch = createEventDispatcher<{ update: UpdateArgs }>();
+    let { document, properties, onupdate, commands }: Props = $props();
 
-    $: disabled = !$currentClientUser;
+    const disabled = $derived(!$currentClientUser$);
 
     function isoToLocal(field: string) {
         try {
@@ -39,38 +44,40 @@
     }
 
     function update<T>(value: T, field: string, merge = true) {
-        dispatch('update', { data: { [field]: value }, merge });
+        onupdate?.({ data: { [field]: value }, merge });
     }
 
     function updateInput(event: Event & { currentTarget: EventTarget & HTMLInputElement }, field: string) {
-        dispatch('update', { data: { [field]: event.currentTarget.value }, merge: true });
+        onupdate?.({ data: { [field]: event.currentTarget.value }, merge: true });
     }
 
     function updateNested(old: object, value: object, field: string, merge: boolean) {
         if (old !== value) {
             const data = { [field]: merge ? mergeObject(old, value) : value };
-            dispatch('update', { data, merge });
+            onupdate?.({ data, merge });
         }
     }
 </script>
 
 {#if document && typeof properties === 'object'}
-    <div class="x-flex-full"><span></span><slot name="commands"></slot></div>
+    <div class="x-flex-full"><span></span>{@render commands?.()}</div>
     <ul>
         {#each Object.entries(properties) as [field, prop]}
             <li title={prop.dataType}>
                 {#if prop.dataType === 'map' && prop.keyValue}
                 <DynamicMap record={document[field]} title={prop.name ?? field} columns={prop.keyValue}
-                    on:update={({ detail }) => update(detail, field, false)}
+                    onupdate={(map) => update(map, field, false)}
                 />
                 {:else if prop.dataType === 'map'}
                 <Expand>
-                    <span slot="header" class="emphasis no-wrap center">{prop.name ?? field}</span>
+                    {#snippet header()}
+                    <span class="emphasis no-wrap center">{prop.name ?? field}</span>
+                    {/snippet}
                     <div class="input">
-                        <svelte:self
+                        <PropertyMap
                             document={document[field]}
                             properties={prop.properties}
-                            on:update={({ detail }) => updateNested(document[field], detail.data, field, detail.merge)}
+                            onupdate={({ data, merge }) => updateNested(document[field], data, field, merge)}
                         />
                     </div>
                 </Expand>
@@ -80,7 +87,7 @@
                         value={document[field] ?? ''}
                         {disabled}
                         placeholder={prop.name}
-                        on:changed={({ detail }) => update(detail, field)}
+                        onchanged={(detail) => update(detail, field)}
                     />
                 {:else}
                     <div class="grid">
@@ -91,7 +98,7 @@
                                 alt={field}
                                 storage={prop.storage}
                                 disabled={disabled || prop.editable === false}
-                                on:changed={({ detail }) => update(detail, field)}
+                                onchanged={(detail) => update(detail, field)}
                             />
                         {:else if prop.dataType === 'string' && prop.enumValues != undefined}
                             <Select
@@ -99,20 +106,20 @@
                                 value={document[field] ?? ''}
                                 disabled={disabled || prop.editable === false}
                                 options={prop.enumValues}
-                                on:changed={({ detail }) => update(detail, field)}
+                                onchanged={(detail) => update(detail, field)}
                             />
                         {:else if isArrayProperty(prop, 'string')}
                             {#key document[field]}
                                 <TagEditor
                                     labels={document[field] ?? []}
-                                    on:change={({ detail }) => update(detail, field)}
+                                    onchange={(detail) => update(detail, field)}
                                 />
                             {/key}
                         {:else if isArrayProperty(prop) || isBlockSetProperty(prop)}
                             <SectionCards
                                 property={prop}
                                 items={document[field]}
-                                on:change={({ detail }) => update(detail, field)}
+                                onchanged={({ data }) => update(data, field)}
                             />
                         {:else if prop.dataType === 'boolean'}
                             <input
@@ -120,7 +127,7 @@
                                 id={field}
                                 disabled={disabled || prop.editable === false}
                                 checked={document[field] ?? false}
-                                on:input={(ev) => updateInput(ev, field)}
+                                oninput={(ev) => updateInput(ev, field)}
                             />
                         {:else if isUrlProperty(prop)}
                             <Input
@@ -128,7 +135,7 @@
                                 id={field}
                                 value={document[field]}
                                 disabled={disabled || prop.editable === false}
-                                on:changed={({ detail }) => update(detail, field)}
+                                onchanged={(detail) => update(detail, field)}
                             />
                         {:else if prop.dataType === 'string'}
                             <Input
@@ -136,7 +143,7 @@
                                 id={field}
                                 disabled={disabled || prop.editable === false}
                                 value={document[field] ?? ''}
-                                on:changed={({ detail }) => update(detail, field)}
+                                onchanged={(detail) => update(detail, field)}
                             />
                         {:else if prop.dataType === 'number'}
                             <Input
@@ -144,7 +151,7 @@
                                 id={field}
                                 disabled={disabled || prop.editable === false}
                                 value={document[field] ?? ''}
-                                on:changed={({ detail }) => update(detail, field)}
+                                onchanged={(detail) => update(detail, field)}
                             />
                         {:else if prop.dataType === 'date'}
                             <Input
@@ -152,14 +159,14 @@
                                 id={field}
                                 disabled={disabled || prop.editable === false || !!prop.autoValue}
                                 value={isoToLocal(field)}
-                                on:changed={({ detail }) => update(detail, field)}
+                                onchanged={(detail) => update(detail, field)}
                             />
                         {:else}
                             <Expand>
-                                <span slot="header" class="emphasis no-wrap center">{prop.name ?? field}</span>
+                                {#snippet header()}<span class="emphasis no-wrap center">{prop.name ?? field}</span>{/snippet}
                                 <CodeEditor
                                     value={document[field]}
-                                    on:changed={({ detail }) => update(detail, field)}
+                                    onchanged={(detail) => update(detail, field)}
                                 />
                             </Expand>
                         {/if}
@@ -190,15 +197,5 @@
         display: grid;
         grid-template-columns: 1fr 2fr;
         gap: 1rem;
-    }
-
-    .grid > .colspan {
-        grid-column: 1 / span 2;
-    }
-
-    .indent {
-        padding: 0.6em 0;
-        text-indent: 0.6em;
-        border-left: 0.4em solid var(--color-bg-1);
     }
 </style>

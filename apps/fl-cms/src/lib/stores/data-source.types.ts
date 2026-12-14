@@ -12,6 +12,6 @@ export interface DocumentSource<T extends Entity> extends Observable<T[]> {
 export interface DocumentSourceOptions<T extends Entity = Entity> {
     pageSize: number;
     realtimeThreshold: number;
-    bulkEditUpdateSameValuesOnly: boolean;
+    bulkEditUpdateSameValuesOnly?: boolean;
     idField: keyof T;
 }

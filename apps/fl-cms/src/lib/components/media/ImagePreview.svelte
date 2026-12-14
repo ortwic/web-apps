@@ -1,11 +1,16 @@
 <script lang="ts">
     import Modal from "../ui/Modal.svelte";
 
-    export let src: string | undefined;
-    export let name = '';
+    interface Props {
+        src: string | undefined;
+        name?: string;
+        onclose?: () => void;
+    }
+
+    let { src, name = '', onclose }: Props = $props();
 </script>
 
-<Modal open={!!src} on:close={() => (src = undefined)}>
+<Modal open={!!src} onclose={() => onclose?.()}>
     {#if src}
         <img {src} alt={name} />
     {/if}

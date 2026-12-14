@@ -1,15 +1,14 @@
 <script lang="ts">
-    import { params, push } from 'svelte-spa-router';
-    import { map } from 'rxjs';
+    import { routeParams, push } from '@keenmate/svelte-spa-router';
     import { APP_TITLE } from '../app.info';
     import MediaBrowser from '../lib/components/media/MediaBrowser.svelte';
     import ImagePreview from '../lib/components/media/ImagePreview.svelte';
     import type { StorageFile } from '../lib/models/storage.type';
-    import { fromStore } from '../lib/utils/rx.store';
+    import { fromRune } from '../lib/utils/rune.svelte';
 
-    const path = fromStore(params).pipe(map((p) => p?.wild ?? ''));
+    const path = fromRune(() => routeParams<{ wild?: string }>()?.wild ?? '');
 
-    let preview: StorageFile | undefined;
+    let preview = $state<StorageFile>();
 </script>
 
 <svelte:head>
@@ -18,8 +17,8 @@
 
 <MediaBrowser
     {path}
-    on:folderChange={({ detail }) => push(`/media/${detail}`)}
-    on:fileSelect={({ detail }) => (preview = detail)}
+    onfolderchange={(folder) => push(`/media/${folder}`)}
+    onfileselect={(file) => (preview = file)}
 />
 
-<ImagePreview src={preview?.url} name={preview?.name} />
+<ImagePreview src={preview?.url} name={preview?.name} onclose={() => (preview = undefined)} />

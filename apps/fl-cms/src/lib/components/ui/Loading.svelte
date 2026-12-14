@@ -1,11 +1,18 @@
 <script lang="ts">
-    export let isLoading = true;
-    export let title: string;
-    export let overlay = false;
+    import type { Snippet } from 'svelte';
+
+    interface Props {
+        isLoading?: boolean;
+        title: string;
+        overlay?: boolean;
+        children?: Snippet;
+    }
+
+    let { isLoading = true, title, overlay = false, children }: Props = $props();
 </script>
 
 {#if !isLoading || overlay}
-<slot></slot>
+{@render children?.()}
 {/if}
 
 {#if isLoading}
